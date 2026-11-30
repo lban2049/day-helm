@@ -411,4 +411,5 @@ dayhelm purge [--before YYYY-MM-DD] [--store-dir <path>]
 - **生产安装脚本 (`scripts/install-app.sh`)**：
   - 编译 Release 包至 `build/DayHelm.app` 后，独立复制安装至 `/Applications/DayHelm.app`（仅当 `/Applications` 不可写时回退到 `~/Applications/DayHelm.app`），并重新进行 ad-hoc `codesign`。
   - 生产应用路径与代码签名身份完全独立于仓库开发目录，日常试用不受后续 `swift build` 或源码修改影响；支持 `--launch` 参数在安装后自动重启生产版。
+  - **LaunchServices 注册策略**：只对最终生产路径执行 `lsregister -f "${DEST_APP}"`；`scripts/build-app.sh` 不注册 `build/DayHelm.app`，避免 Launchpad 出现两个同 ID、同图标的 DayHelm（见 `docs/decisions/013-launchservices-registration-policy.md`）。历史安装若已注册构建产物，需用 `lsregister -u` 注销该路径并删除生成物。
 

@@ -89,7 +89,8 @@ fi
 
 echo "[DayHelm] Signing ${APP_BUNDLE} with identity '${SIGN_IDENTITY}'..."
 codesign --force --deep --sign "${SIGN_IDENTITY}" "${APP_BUNDLE}"
-/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "${APP_BUNDLE}" 2>/dev/null || true
+# 构建产物不注册到 LaunchServices：只由 install-app.sh 注册最终生产路径，
+# 避免启动台出现两个同 bundle ID 的 DayHelm 图标。
 
 echo "[DayHelm] Packaged successfully: ${APP_BUNDLE}"
 echo "  Run live:           open \"${APP_BUNDLE}\""
