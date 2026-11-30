@@ -244,6 +244,7 @@ private struct RecorderDraftSettings: Equatable {
     var maxStorageMBText: String
     var retentionDaysText: String
     var menuBarDisplayMode: MenuBarDisplayMode
+    var launchAtLogin: Bool
     var jevAutoTrackingEnabled: Bool
     var jevModelText: String
     var jevSendOCRSnippet: Bool
@@ -265,6 +266,7 @@ private struct RecorderDraftSettings: Equatable {
         self.maxStorageMBText = "\(max(0, settings.snapshotMaxStorageBytes / (1024 * 1024)))"
         self.retentionDaysText = "\(settings.snapshotRetentionDays)"
         self.menuBarDisplayMode = settings.menuBarDisplayMode
+        self.launchAtLogin = settings.launchAtLogin
         self.jevAutoTrackingEnabled = settings.jevAutoTrackingEnabled
         self.jevModelText = settings.jevModel
         self.jevSendOCRSnippet = settings.jevSendOCRSnippet
@@ -312,6 +314,7 @@ private struct RecorderDraftSettings: Equatable {
             snapshotMaxStorageBytes: max(0, maxMB) * 1024 * 1024,
             ocrEveryN: ocrEvery,
             menuBarDisplayMode: menuBarDisplayMode,
+            launchAtLogin: launchAtLogin,
             jevAutoTrackingEnabled: jevAutoTrackingEnabled,
             jevModel: trimmedModel.isEmpty ? DayHelmSettings.defaultJevModel : trimmedModel,
             jevSendOCRSnippet: jevSendOCRSnippet
@@ -476,9 +479,125 @@ private struct ActivityRecorderSettingsTab: View {
                 draft.visionOCREnabled = newSettings.visionOCREnabled
                 draft.inputMonitoringEnabled = newSettings.inputMonitoringEnabled
                 draft.menuBarDisplayMode = newSettings.menuBarDisplayMode
+                draft.launchAtLogin = newSettings.launchAtLogin
                 draft.jevAutoTrackingEnabled = newSettings.jevAutoTrackingEnabled
                 draft.jevSendOCRSnippet = newSettings.jevSendOCRSnippet
             }
+        }
+    }
+
+    private var launchAtLoginRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text("开机自启动")
+                            .font(.system(size: 12.5, weight: .semibold))
+                        launchAtLoginStatusBadge
+                    }
+                    Text("登录 macOS 时自动在后台启动 DayHelm（通过 ~/Library/LaunchAgents/com.dayhelm.app.plist 管理，关闭时彻底移除）。")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                Toggle("", isOn: Binding(
+                    get: { coordinator.recorderSettings.launchAtLogin },
+                    set: { newVal in
+                        coordinator.setLaunchAtLogin(newVal)
+                        draft.launchAtLogin = coordinator.recorderSettings.launchAtLogin
+                    }
+                ))
+                .toggleStyle(.switch)
+                .labelsHidden()
+                .tint(DayHelmColors.primaryBlue)
+            }
+
+            switch coordinator.launchAtLoginState {
+            case .enabled(let executablePath):
+                HStack(spacing: 8) {
+                    Text("启动目标：\(executablePath)")
+                        .font(.system(size: 10.5, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer(minLength: 8)
+                    Button("系统登录项") {
+                        coordinator.openLoginItemsSettings()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+            case .enabledTargetMissing(let executablePath):
+                HStack(spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(DayHelmColors.warningAmber)
+                    Text("启动项指向的可执行文件不存在：\(executablePath)")
+                        .font(.system(size: 10.5, design: .monospaced))
+                        .foregroundStyle(DayHelmColors.warningAmber)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer(minLength: 8)
+                    Button("重新同步") {
+                        coordinator.setLaunchAtLogin(true)
+                        draft.launchAtLogin = coordinator.recorderSettings.launchAtLogin
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+            case .disabled:
+                EmptyView()
+            }
+
+            if let errorMsg = coordinator.launchAtLoginError, !errorMsg.isEmpty {
+                HStack(spacing: 6) {
+                    Image(systemName: "xmark.octagon.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(DayHelmColors.destructiveRed)
+                    Text(errorMsg)
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(DayHelmColors.destructiveRed)
+                    Spacer(minLength: 4)
+                    Button("系统登录项") {
+                        coordinator.openLoginItemsSettings()
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(DayHelmColors.primaryBlue)
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 6)
+                .background(DayHelmColors.destructiveRed.opacity(0.08), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var launchAtLoginStatusBadge: some View {
+        switch coordinator.launchAtLoginState {
+        case .enabled:
+            Text("已启用")
+                .font(.system(size: 9.5, weight: .semibold))
+                .foregroundStyle(DayHelmColors.successEmerald)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(DayHelmColors.successEmerald.opacity(0.14), in: Capsule())
+        case .enabledTargetMissing:
+            Text("路径缺失")
+                .font(.system(size: 9.5, weight: .semibold))
+                .foregroundStyle(DayHelmColors.warningAmber)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(DayHelmColors.warningAmber.opacity(0.15), in: Capsule())
+        case .disabled:
+            Text("未开启")
+                .font(.system(size: 9.5, weight: .medium))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(Color.primary.opacity(0.055), in: Capsule())
         }
     }
 
@@ -1174,29 +1293,35 @@ private struct ActivityRecorderSettingsTab: View {
             }
 
             RecorderSectionCard {
-                HStack(alignment: .center, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("菜单栏显示密度")
-                            .font(.system(size: 12.5, weight: .semibold))
-                        Text(menuBarModeDescription(draft.menuBarDisplayMode))
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Picker("菜单栏显示密度", selection: Binding(
-                        get: { draft.menuBarDisplayMode },
-                        set: { newMode in
-                            draft.menuBarDisplayMode = newMode
-                            commitDraft()
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(alignment: .center, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("菜单栏显示密度")
+                                .font(.system(size: 12.5, weight: .semibold))
+                            Text(menuBarModeDescription(draft.menuBarDisplayMode))
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
                         }
-                    )) {
-                        ForEach(MenuBarDisplayMode.allCases, id: \.self) { mode in
-                            Text(mode.displayName).tag(mode)
+                        Spacer()
+                        Picker("菜单栏显示密度", selection: Binding(
+                            get: { draft.menuBarDisplayMode },
+                            set: { newMode in
+                                draft.menuBarDisplayMode = newMode
+                                commitDraft()
+                            }
+                        )) {
+                            ForEach(MenuBarDisplayMode.allCases, id: \.self) { mode in
+                                Text(mode.displayName).tag(mode)
+                            }
                         }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .frame(width: 210)
                     }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(width: 210)
+
+                    Divider()
+
+                    launchAtLoginRow
                 }
             }
 

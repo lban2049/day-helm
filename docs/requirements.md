@@ -30,6 +30,7 @@
 验收：
 - 支持直接在独立设置窗口内完成**完整事项管理（CRUD）**：新增事项、编辑名称/短名/一句话说明（`description`）/颜色/可选高级匹配规则、上下调整排序、删除事项，并持久化到 `~/.config/alma/dayhelm/config.json`
 - 支持为每个事项开关并设定当日 **保底目标（`targetMinutes`）** 与 **封顶上限（`capMinutes`）**，提供**滑块拖动（Slider）+ 直接数字输入（TextField）**双模联动控件
+- 支持在设置界面开启或关闭**开机自启动**（`launchAtLogin`，默认关闭），配置持久化至 `config.json` 并同步管理 `~/Library/LaunchAgents/com.dayhelm.app.plist`（指向已安装的 `DayHelm.app` 可执行文件；关闭时彻底移除 plist，失败时回滚配置并提示原因）
 - 初次运行（尚无 `dayhelm/config.json` 时）可从 `~/.config/alma/time-audit/` 只读初始化项目配置，本工具不写外部配置；一旦用户在 DayHelm 内维护了自定义清单，以 `dayhelm/config.json` 为准
 - 菜单栏可随时查看今日各事项的「已投入时长 / 目标时长」进度
 

@@ -138,6 +138,7 @@ public struct DayHelmSettings: Sendable, Equatable, Codable {
     public var snapshotMaxStorageBytes: Int64
     public var ocrEveryN: Int
     public var menuBarDisplayMode: MenuBarDisplayMode
+    public var launchAtLogin: Bool
     public var jevAutoTrackingEnabled: Bool
     public var jevModel: String
     public var jevSendOCRSnippet: Bool
@@ -162,6 +163,7 @@ public struct DayHelmSettings: Sendable, Equatable, Codable {
         snapshotMaxStorageBytes: Int64 = DayHelmSettings.defaultMaxStorageBytes,
         ocrEveryN: Int = 1,
         menuBarDisplayMode: MenuBarDisplayMode = .standard,
+        launchAtLogin: Bool = false,
         jevAutoTrackingEnabled: Bool = false,
         jevModel: String = DayHelmSettings.defaultJevModel,
         jevSendOCRSnippet: Bool = true
@@ -182,6 +184,7 @@ public struct DayHelmSettings: Sendable, Equatable, Codable {
         self.snapshotMaxStorageBytes = max(0, snapshotMaxStorageBytes)
         self.ocrEveryN = max(1, ocrEveryN)
         self.menuBarDisplayMode = menuBarDisplayMode
+        self.launchAtLogin = launchAtLogin
         self.jevAutoTrackingEnabled = jevAutoTrackingEnabled
         let trimmedModel = jevModel.trimmingCharacters(in: .whitespacesAndNewlines)
         self.jevModel = trimmedModel.isEmpty ? Self.defaultJevModel : trimmedModel
@@ -205,6 +208,7 @@ public struct DayHelmSettings: Sendable, Equatable, Codable {
         case snapshotMaxStorageBytes
         case ocrEveryN
         case menuBarDisplayMode
+        case launchAtLogin
         case jevAutoTrackingEnabled
         case jevModel
         case jevSendOCRSnippet
@@ -228,6 +232,7 @@ public struct DayHelmSettings: Sendable, Equatable, Codable {
         let snapshotMaxStorageBytes = try container.decodeIfPresent(Int64.self, forKey: .snapshotMaxStorageBytes) ?? Self.defaultMaxStorageBytes
         let ocrEveryN = try container.decodeIfPresent(Int.self, forKey: .ocrEveryN) ?? 1
         let menuBarDisplayMode = try container.decodeIfPresent(MenuBarDisplayMode.self, forKey: .menuBarDisplayMode) ?? .standard
+        let launchAtLogin = try container.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false
         let jevAutoTrackingEnabled = try container.decodeIfPresent(Bool.self, forKey: .jevAutoTrackingEnabled) ?? false
         let jevModel = try container.decodeIfPresent(String.self, forKey: .jevModel) ?? Self.defaultJevModel
         let jevSendOCRSnippet = try container.decodeIfPresent(Bool.self, forKey: .jevSendOCRSnippet) ?? true
@@ -249,6 +254,7 @@ public struct DayHelmSettings: Sendable, Equatable, Codable {
             snapshotMaxStorageBytes: snapshotMaxStorageBytes,
             ocrEveryN: ocrEveryN,
             menuBarDisplayMode: menuBarDisplayMode,
+            launchAtLogin: launchAtLogin,
             jevAutoTrackingEnabled: jevAutoTrackingEnabled,
             jevModel: jevModel,
             jevSendOCRSnippet: jevSendOCRSnippet
@@ -452,6 +458,7 @@ public final class DayHelmStore: @unchecked Sendable {
         var snapshotMaxStorageBytes: Int64?
         var ocrEveryN: Int?
         var menuBarDisplayMode: MenuBarDisplayMode?
+        var launchAtLogin: Bool?
         var jevAutoTrackingEnabled: Bool?
         var jevModel: String?
         var jevSendOCRSnippet: Bool?
@@ -493,6 +500,7 @@ public final class DayHelmStore: @unchecked Sendable {
             snapshotMaxStorageBytes: dto.snapshotMaxStorageBytes ?? DayHelmSettings.defaultMaxStorageBytes,
             ocrEveryN: dto.ocrEveryN ?? 1,
             menuBarDisplayMode: dto.menuBarDisplayMode ?? .standard,
+            launchAtLogin: dto.launchAtLogin ?? false,
             jevAutoTrackingEnabled: dto.jevAutoTrackingEnabled ?? false,
             jevModel: dto.jevModel ?? DayHelmSettings.defaultJevModel,
             jevSendOCRSnippet: dto.jevSendOCRSnippet ?? true
@@ -518,6 +526,7 @@ public final class DayHelmStore: @unchecked Sendable {
             snapshotMaxStorageBytes: settings.snapshotMaxStorageBytes,
             ocrEveryN: settings.ocrEveryN,
             menuBarDisplayMode: settings.menuBarDisplayMode,
+            launchAtLogin: settings.launchAtLogin,
             jevAutoTrackingEnabled: settings.jevAutoTrackingEnabled,
             jevModel: settings.jevModel,
             jevSendOCRSnippet: settings.jevSendOCRSnippet
@@ -539,6 +548,7 @@ public final class DayHelmStore: @unchecked Sendable {
         payload.snapshotMaxStorageBytes = normalized.snapshotMaxStorageBytes
         payload.ocrEveryN = normalized.ocrEveryN
         payload.menuBarDisplayMode = normalized.menuBarDisplayMode
+        payload.launchAtLogin = normalized.launchAtLogin
         payload.jevAutoTrackingEnabled = normalized.jevAutoTrackingEnabled
         payload.jevModel = normalized.jevModel
         payload.jevSendOCRSnippet = normalized.jevSendOCRSnippet

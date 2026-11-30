@@ -33,7 +33,7 @@ struct DayHelmChecksMain {
     static func main() async {
         do {
             try await runAllChecks()
-            print("ALL DAYHELM CHECKS PASSED (75/75)")
+            print("ALL DAYHELM CHECKS PASSED (77/77)")
             exit(0)
         } catch {
             fputs("DAYHELM CHECK FAILED: \(error)\n", stderr)
@@ -5699,6 +5699,99 @@ struct DayHelmChecksMain {
             try check(!batchIdempotent.generatedDates.contains(targetDate), "Upgraded v2 cache is skipped idempotently")
             try check(batchIdempotent.skippedExistingDates.contains(targetDate), "Upgraded v2 cache appears in skippedExistingDates")
             _ = todayStr
+        }
+
+        try await runCheck("77. DayHelmSettings launchAtLogin compatibility, LaunchAgentLoginManager plist lifecycle & coordinator rollback") {
+            let t0 = baseDate()
+            let clock = ManualClock(now: t0)
+            let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("dayhelm-check-launch-at-login-\(UUID().uuidString)")
+            try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: tmpDir) }
+
+            let store = DayHelmStore(directory: tmpDir)
+            try Data("{\"deepRecordingEnabled\":false}".utf8).write(to: store.configURL)
+            let legacySettings = store.loadSettings()
+            try checkEqual(legacySettings.launchAtLogin, false, "Legacy config.json must default launchAtLogin to false")
+
+            let launchAgentsDir = tmpDir.appendingPathComponent("LaunchAgents", isDirectory: true)
+            let fakeExec = tmpDir.appendingPathComponent("Applications/DayHelm.app/Contents/MacOS/DayHelm")
+            try FileManager.default.createDirectory(at: fakeExec.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("#!/bin/sh\nexit 0\n".utf8).write(to: fakeExec)
+            try FileManager.default.setAttributes([.posixPermissions: NSNumber(value: Int16(0o755))], ofItemAtPath: fakeExec.path)
+
+            let manager = LaunchAgentLoginManager(
+                bundleIdentifier: "com.dayhelm.app",
+                launchAgentsDirectory: launchAgentsDir,
+                executableResolver: { fakeExec.path }
+            )
+            let inspector = MockInspector(currentSample: ActivitySample(
+                timestamp: t0,
+                appName: "Xcode",
+                bundleId: "com.apple.dt.Xcode",
+                windowTitle: "DayHelm.swift",
+                url: nil,
+                idleSeconds: 0,
+                screenLocked: false,
+                inputActive: true
+            ))
+            let coordinator = await MainActor.run {
+                HybridActivityCoordinator(
+                    engine: DayHelmEngine(budgets: sampleBudgets(), clock: clock),
+                    store: store,
+                    almaClient: nil,
+                    inspector: inspector,
+                    clock: clock,
+                    launchAtLoginManager: manager
+                )
+            }
+
+            await MainActor.run {
+                coordinator.setLaunchAtLogin(true)
+            }
+            let afterEnable = await MainActor.run {
+                (coordinator.recorderSettings.launchAtLogin, coordinator.launchAtLoginState, coordinator.launchAtLoginError)
+            }
+            try checkEqual(afterEnable.0, true, "setLaunchAtLogin(true) updates settings")
+            try checkEqual(afterEnable.1, .enabled(executablePath: fakeExec.path), "setLaunchAtLogin(true) writes LaunchAgent plist")
+            try check(afterEnable.2 == nil, "Successful launchAtLogin toggle must clear error")
+            try check(FileManager.default.fileExists(atPath: manager.plistURL.path), "LaunchAgent plist file exists when enabled")
+            try checkEqual(store.loadSettings().launchAtLogin, true, "config.json persists launchAtLogin = true")
+
+            await MainActor.run {
+                coordinator.setLaunchAtLogin(false)
+            }
+            let afterDisable = await MainActor.run {
+                (coordinator.recorderSettings.launchAtLogin, coordinator.launchAtLoginState)
+            }
+            try checkEqual(afterDisable.0, false, "setLaunchAtLogin(false) updates settings")
+            try checkEqual(afterDisable.1, .disabled, "setLaunchAtLogin(false) transitions state to disabled")
+            try check(!FileManager.default.fileExists(atPath: manager.plistURL.path), "LaunchAgent plist file must be removed when disabled")
+            try checkEqual(store.loadSettings().launchAtLogin, false, "config.json persists launchAtLogin = false")
+
+            let failingManager = LaunchAgentLoginManager(
+                bundleIdentifier: "com.dayhelm.app",
+                launchAgentsDirectory: launchAgentsDir,
+                executableResolver: { nil }
+            )
+            let failingCoordinator = await MainActor.run {
+                HybridActivityCoordinator(
+                    engine: DayHelmEngine(budgets: sampleBudgets(), clock: clock),
+                    store: store,
+                    almaClient: nil,
+                    inspector: inspector,
+                    clock: clock,
+                    launchAtLoginManager: failingManager
+                )
+            }
+            await MainActor.run {
+                failingCoordinator.setLaunchAtLogin(true)
+            }
+            let afterFail = await MainActor.run {
+                (failingCoordinator.recorderSettings.launchAtLogin, failingCoordinator.launchAtLoginError)
+            }
+            try checkEqual(afterFail.0, false, "Failed launchAtLogin sync must roll back recorderSettings.launchAtLogin")
+            try check(afterFail.1?.isEmpty == false, "Failed launchAtLogin sync must expose non-empty error message")
+            try checkEqual(store.loadSettings().launchAtLogin, false, "Failed launchAtLogin sync must not persist launchAtLogin = true")
         }
     }
 

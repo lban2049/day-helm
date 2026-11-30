@@ -38,7 +38,7 @@
   today.json             # 今日实时配额与上下文热数据（原子写）
   days/YYYY-MM-DD.json   # 日终定稿归档
   stats/YYYY-MM-DD.json  # 历史单日预计算统计报表（仅保存前一天及更早日期，已脱敏，原子写）
-  config.json            # 事项配额、关键词与采集器设置（含采集启停、防抖/心跳/空闲/停顿/轮询/JPEG 质量、Vision OCR 与语言/采样间隔、全局键鼠监听开关、sensitiveBundleIds、留存天数与存储上限）
+  config.json            # 事项配额、关键词与采集器设置（含开机自启动、菜单栏显示密度、采集启停、防抖/心跳/空闲/停顿/轮询/JPEG 质量、Vision OCR 与语言/采样间隔、全局键鼠监听开关、sensitiveBundleIds、留存天数与存储上限）
 ```
 
 - 无遥测、无崩溃上报、无云同步、无网络分析

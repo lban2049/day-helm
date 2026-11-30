@@ -22,6 +22,7 @@
 │   ├─ AXWindowInspector: 2s 轮询 NSWorkspace + AX 窗口标题与 URL         │
 │   ├─ NativeScreenRecorder: 32-bin 直方图去重 + JPEG 0.55 + Vision OCR   │
 │   ├─ NativeEventMonitor: app_focus / lock / unlock / 计次级键鼠活跃     │
+│   ├─ LaunchAgentLoginManager: ~/Library/LaunchAgents 写入与移除管理     │
 │   ├─ LocalActivityHTTPServer: 127.0.0.1:24001 (支持 24001..24009 空闲选端) │
 │   └─ AlmaActivityClient: 仅当 Alma 运行于 23001 时只读增量兼容回补      │
 ├─────────────────────────────────────────────────────────────────────────┤
@@ -242,7 +243,7 @@ public enum FocusSessionState: Sendable, Equatable, Codable {
 #### 载体 D：独立设置与活动记录窗口（`ActivityRecorderWindow`）
 - **定位与触发**：从菜单栏 Popover 顶栏设置图标或底部 `设置` / `历史会话`（或引擎状态条）打开，并在打开时自动收起菜单栏 Popover；打开独立窗口期间自动将应用激活策略切为 `.regular`（在底部 Dock 与 `Cmd+Tab` 展示应用图标，点击 Dock 图标可一键唤回），窗口关闭后恢复 `.accessory` 静默菜单栏模式。集中承载所有低频/复杂配置，避免破坏 `330pt` 菜单栏面板一屏免滚动体验；遵循 Precision Telemetry 卡片网格与 `.monospacedDigit()` 规范。
 - **一体化工具栏导航（Unified Toolbar）**：窗口采用标准非重叠标题栏（不使用 `.fullSizeContentView` 透明穿透，确保内容区向上滚动严格裁切在工具栏下方、绝不与导航栏重叠）+ `titleVisibility = .hidden` + `.unified` 工具栏，红黄绿窗口控制钮右侧依次排列会话侧栏折叠按钮（仅「历史会话」显示）、DayHelm Logo 与名称、平级导航项（`事项与配额` ｜ `每日统计` ｜ `Jev 识别` ｜ `活动采集` ｜ `隐私与存储` ｜ `历史会话`；其中 `isSettingsSection` 排除 `每日统计` 与 `历史会话`，确保菜单栏「设置」入口始终落入设置分区），右侧展示采集状态胶囊与刷新按钮：
-  - **「事项与配额」**：专注管理今日可选焦点项目与菜单栏显示密度——包含事项新增/编辑弹窗（名称、短名、一句话说明、6 色语义色点、保底目标与封顶上限滑块/直输联动控件、折叠式高级离线匹配规则）、上下排序、删除确认，修改立即生效并同步至悬浮窗；不配置项目时亦可完全依赖 Jev Layer-1 活动大类运行。
+  - **「事项与配额」**：专注管理今日可选焦点项目、菜单栏显示密度与开机自启动——包含菜单栏显示密度分段切换、开机自启动开关（显示生效状态、启动目标路径、一键跳转「系统登录项」与异常回滚提示，详见 [ADR 014](decisions/014-launch-at-login.md)）、事项新增/编辑弹窗（名称、短名、一句话说明、6 色语义色点、保底目标与封顶上限滑块/直输联动控件、折叠式高级离线匹配规则）、上下排序、删除确认，修改立即生效并同步至悬浮窗；不配置项目时亦可完全依赖 Jev Layer-1 活动大类运行。
   - **「每日统计」**（`DailyStatsView`）：按天预计算历史统计看板与本地 Agent 深度分析提示词生成器（**仅查看前一天及更早历史日期，不在主线程或切换 Tab 时实时计算当天**）：
     1. **后台预计算与异步非阻塞加载**：App 启动与每日跨天切换（`rollover`）时，在后台 `.utility` 串行队列通过 `DailyStatsMaterializer` 自动扫描缺失（或 `schemaVersion` 过期）的 `< today` 历史日期并原子落盘至 `stats/YYYY-MM-DD.json`；切换 Tab 或切换日期时仅异步读取已持久化报表（若该天仍在后台生成则展示非阻塞加载占位并在完成后自动刷新），默认定位到最近一个有数据的历史日期（通常为昨天），无历史数据时展示清晰空状态提示；支持异步后台触发单日重算。
     2. **顶部日期切换与主操作栏（防换行单行设计）**：左侧紧凑切换组（`<` 图标钮 + 日期下拉菜单 + `>` 图标钮 + `最新` 胶囊 + 异步重算刷新图标，按钮统一 `.lineLimit(1)` 与 `.fixedSize(horizontal: true, vertical: false)`），中部展示起止活跃时段与跨度（或加载状态胶囊），右侧主操作按钮「复制 Agent 提示词」，在 720–900pt 窄宽下均保持单行不折行。
@@ -276,7 +277,7 @@ public enum FocusSessionState: Sendable, Equatable, Codable {
   today.json                # 今日实时热数据（原子写入：today.json.tmp -> rename；周期刷新间隔 30s）
   days/YYYY-MM-DD.json      # 每日定稿归档（含补齐了 windowTitle 的活动区间与专注会话）
   stats/YYYY-MM-DD.json     # 历史单日预计算统计报表（仅含 < today 日期，启动与跨天后台生成，原子写入）
-  config.json               # 事项配额配置 + DayHelmSettings（采集开关/防抖/心跳/空闲/停顿/轮询/JPEG质量/OCR语言与步长/sensitiveBundleIds/留存与存储上限）
+  config.json               # 事项配额配置 + DayHelmSettings（开机自启动/菜单栏密度/采集开关/防抖/心跳/空闲/停顿/轮询/JPEG质量/OCR语言与步长/sensitiveBundleIds/留存与存储上限）
 ```
 
 ### 2. 开放 SQLite 数据库结构（`activity.sqlite`）

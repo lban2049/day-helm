@@ -67,6 +67,8 @@ public final class HybridActivityCoordinator: ObservableObject {
     @Published public private(set) var availableHistoricalStatsDates: [String] = []
     @Published public private(set) var isMaterializingHistoricalStats: Bool = false
     @Published public private(set) var historicalStatsRevision: Int = 0
+    @Published public private(set) var launchAtLoginState: LaunchAtLoginState = .disabled
+    @Published public private(set) var launchAtLoginError: String?
 
     public let isSyntheticDemo: Bool
     public let storeDirectoryURL: URL
@@ -81,6 +83,7 @@ public final class HybridActivityCoordinator: ObservableObject {
     private let screenRecorder: NativeScreenRecorder?
     private let jevClient: JevActivityClient
     private let jevAPIKeyStore: JevAPIKeyStore
+    private let launchAtLoginManager: any LaunchAtLoginManaging
     private let semanticTracker = SemanticAutoTracker()
     private var httpServer: LocalActivityHTTPServer?
     private var eventMonitor: NativeEventMonitor?
@@ -147,7 +150,8 @@ public final class HybridActivityCoordinator: ObservableObject {
         screenRecorder: NativeScreenRecorder? = nil,
         httpServer: LocalActivityHTTPServer? = nil,
         jevClient: JevActivityClient = JevActivityClient(),
-        jevAPIKeyStore: JevAPIKeyStore? = nil
+        jevAPIKeyStore: JevAPIKeyStore? = nil,
+        launchAtLoginManager: (any LaunchAtLoginManaging)? = nil
     ) {
         self.engine = engine
         self.basePrivacyConfig = engine.config.privacyConfig
@@ -164,8 +168,10 @@ public final class HybridActivityCoordinator: ObservableObject {
         self.jevAPIKeyStore = jevAPIKeyStore ?? JevAPIKeyStore(directory: storeDir)
 
         let loadedSettings = store?.loadSettings() ?? .default
+        self.launchAtLoginManager = launchAtLoginManager ?? NoOpLaunchAtLoginManager(initialEnabled: loadedSettings.launchAtLogin)
         self.settings = loadedSettings
         self.recorderSettings = loadedSettings
+        self.launchAtLoginState = self.launchAtLoginManager.currentState()
         self.deepRecordingEnabled = loadedSettings.deepRecordingEnabled
         self.typingPauseQuietSeconds = TimeInterval(max(200, loadedSettings.typingPauseQuietMs)) / 1000.0
         self.storeDirectoryURL = storeDir
@@ -225,6 +231,11 @@ public final class HybridActivityCoordinator: ObservableObject {
             )
         }
 
+        let bundleId = (Bundle.main.bundleURL.pathExtension.lowercased() == "app")
+            ? (Bundle.main.bundleIdentifier ?? LaunchAgentLoginManager.defaultBundleIdentifier)
+            : LaunchAgentLoginManager.defaultBundleIdentifier
+        let loginManager = LaunchAgentLoginManager(bundleIdentifier: bundleId)
+
         let coordinator = HybridActivityCoordinator(
             engine: engine,
             store: store,
@@ -234,7 +245,8 @@ public final class HybridActivityCoordinator: ObservableObject {
             syntheticDemo: false,
             database: database,
             screenRecorder: recorder,
-            httpServer: nil
+            httpServer: nil,
+            launchAtLoginManager: loginManager
         )
 
         if let database {
@@ -801,6 +813,7 @@ public final class HybridActivityCoordinator: ObservableObject {
                 axTrusted = true
             }
             screenCaptureTrusted = screenRecorder?.isScreenCaptureTrusted ?? false
+            syncLaunchAtLoginOnStartup()
             refreshRecorderCounts()
             refreshRecorderSessions()
             syncCachedRuntimeState()
@@ -910,8 +923,28 @@ public final class HybridActivityCoordinator: ObservableObject {
         updateRecorderSettings(next)
     }
 
+    public func setLaunchAtLogin(_ enabled: Bool) {
+        var next = settings
+        next.launchAtLogin = enabled
+        updateRecorderSettings(next, forceLaunchAtLoginSync: true)
+    }
+
+    public func refreshLaunchAtLoginStatus() {
+        launchAtLoginState = launchAtLoginManager.currentState()
+    }
+
+    public func openLoginItemsSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
     public func updateRecorderSettings(_ newSettings: DayHelmSettings) {
-        let normalized = DayHelmSettings(
+        updateRecorderSettings(newSettings, forceLaunchAtLoginSync: false)
+    }
+
+    private func updateRecorderSettings(_ newSettings: DayHelmSettings, forceLaunchAtLoginSync: Bool) {
+        var normalized = DayHelmSettings(
             activityRecorderEnabled: newSettings.activityRecorderEnabled,
             deepRecordingEnabled: newSettings.deepRecordingEnabled,
             visionOCREnabled: newSettings.visionOCREnabled,
@@ -928,10 +961,23 @@ public final class HybridActivityCoordinator: ObservableObject {
             snapshotMaxStorageBytes: newSettings.snapshotMaxStorageBytes,
             ocrEveryN: newSettings.ocrEveryN,
             menuBarDisplayMode: newSettings.menuBarDisplayMode,
+            launchAtLogin: newSettings.launchAtLogin,
             jevAutoTrackingEnabled: newSettings.jevAutoTrackingEnabled,
             jevModel: newSettings.jevModel,
             jevSendOCRSnippet: newSettings.jevSendOCRSnippet
         )
+
+        if forceLaunchAtLoginSync || normalized.launchAtLogin != settings.launchAtLogin {
+            let previousLaunchAtLogin = settings.launchAtLogin
+            do {
+                launchAtLoginState = try launchAtLoginManager.setEnabled(normalized.launchAtLogin)
+                launchAtLoginError = nil
+            } catch {
+                launchAtLoginState = launchAtLoginManager.currentState()
+                launchAtLoginError = error.localizedDescription
+                normalized.launchAtLogin = previousLaunchAtLogin
+            }
+        }
 
         let wasRecorderEnabled = settings.activityRecorderEnabled
         let wasJevEnabled = settings.jevAutoTrackingEnabled
@@ -982,7 +1028,21 @@ public final class HybridActivityCoordinator: ObservableObject {
         if let screenRecorder {
             screenCaptureTrusted = screenRecorder.isScreenCaptureTrusted
         }
+        refreshLaunchAtLoginStatus()
         syncCachedRuntimeState()
+    }
+
+    private func syncLaunchAtLoginOnStartup() {
+        let state = launchAtLoginManager.currentState()
+        launchAtLoginState = state
+        guard settings.launchAtLogin else { return }
+        do {
+            launchAtLoginState = try launchAtLoginManager.setEnabled(true)
+            launchAtLoginError = nil
+        } catch {
+            launchAtLoginState = launchAtLoginManager.currentState()
+            launchAtLoginError = error.localizedDescription
+        }
     }
 
     public func refreshRecorderSessions(searchQuery: String? = nil, limit: Int = 50) {

@@ -4986,6 +4986,218 @@ struct DayHelmAlmaParityTests {
         #expect(coordinator.isRecorderWindowVisible == false)
     }
 
+    @Test("DayHelmSettings launchAtLogin defaults false, preserves legacy JSON, and persists round-trip")
+    func launchAtLoginSettingsBackwardCompatibility() throws {
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("dayhelm-test-launch-settings-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+
+        #expect(DayHelmSettings.default.launchAtLogin == false)
+
+        let store = DayHelmStore(directory: tmpDir)
+        let legacyJSON = """
+        {
+          "budgets": [
+            { "taskId": "dev", "displayName": "Dev", "colorHex": "#3B82F6", "targetMinutes": 60 }
+          ],
+          "deepRecordingEnabled": false
+        }
+        """
+        try Data(legacyJSON.utf8).write(to: store.configURL)
+
+        let loadedLegacy = store.loadSettings()
+        #expect(loadedLegacy.launchAtLogin == false)
+        #expect(loadedLegacy.deepRecordingEnabled == false)
+
+        var updated = loadedLegacy
+        updated.launchAtLogin = true
+        try store.saveSettings(updated)
+
+        let reloaded = store.loadSettings()
+        #expect(reloaded.launchAtLogin == true)
+        #expect(reloaded.deepRecordingEnabled == false)
+        let budgets = TimeAuditConfigLoader.loadBudgets(
+            timeAuditDirectory: tmpDir.appendingPathComponent("__none__", isDirectory: true),
+            dayhelmConfigURL: store.configURL
+        )
+        #expect(budgets.count == 1)
+        #expect(budgets.first?.taskId == "dev")
+    }
+
+    @Test("LaunchAgentLoginManager writes plist, detects missing target, resolves app paths, and cleans up on disable")
+    func launchAgentLoginManagerLifecycleAndPathResolution() throws {
+        let tmpRoot = FileManager.default.temporaryDirectory.appendingPathComponent("dayhelm-test-launchagent-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tmpRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmpRoot) }
+
+        let launchAgentsDir = tmpRoot.appendingPathComponent("LaunchAgents", isDirectory: true)
+        let fakeAppExec = tmpRoot.appendingPathComponent("Applications/DayHelm.app/Contents/MacOS/DayHelm")
+        try FileManager.default.createDirectory(at: fakeAppExec.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("#!/bin/sh\nexit 0\n".utf8).write(to: fakeAppExec)
+        try FileManager.default.setAttributes([.posixPermissions: NSNumber(value: Int16(0o755))], ofItemAtPath: fakeAppExec.path)
+
+        let manager = LaunchAgentLoginManager(
+            bundleIdentifier: "com.dayhelm.app",
+            launchAgentsDirectory: launchAgentsDir,
+            executableResolver: { fakeAppExec.path }
+        )
+
+        #expect(manager.currentState() == .disabled)
+        #expect(manager.isEnabled() == false)
+
+        let enabledState = try manager.setEnabled(true)
+        #expect(enabledState == .enabled(executablePath: fakeAppExec.path))
+        #expect(manager.isEnabled() == true)
+        #expect(FileManager.default.fileExists(atPath: manager.plistURL.path))
+
+        let plistData = try Data(contentsOf: manager.plistURL)
+        let plistObj = try PropertyListSerialization.propertyList(from: plistData, options: [], format: nil) as? [String: Any]
+        #expect(plistObj?["Label"] as? String == "com.dayhelm.app")
+        #expect(plistObj?["ProgramArguments"] as? [String] == [fakeAppExec.path])
+        #expect(plistObj?["AssociatedBundleIdentifiers"] as? [String] == ["com.dayhelm.app"])
+        #expect(plistObj?["RunAtLoad"] as? Bool == true)
+        #expect(plistObj?["LimitLoadToSessionType"] as? [String] == ["Aqua"])
+        #expect(plistObj?["ProcessType"] as? String == "Interactive")
+        #expect(plistObj?["KeepAlive"] == nil)
+
+        try FileManager.default.removeItem(at: fakeAppExec)
+        #expect(manager.currentState() == .enabledTargetMissing(executablePath: fakeAppExec.path))
+
+        let disabledState = try manager.setEnabled(false)
+        #expect(disabledState == .disabled)
+        #expect(manager.isEnabled() == false)
+        #expect(!FileManager.default.fileExists(atPath: manager.plistURL.path))
+
+        let uninstallable = LaunchAgentLoginManager(
+            bundleIdentifier: "com.dayhelm.app",
+            launchAgentsDirectory: launchAgentsDir,
+            executableResolver: { nil }
+        )
+        #expect(throws: LaunchAtLoginError.self) {
+            try uninstallable.setEnabled(true)
+        }
+        #expect(!FileManager.default.fileExists(atPath: uninstallable.plistURL.path))
+    }
+
+    @Test("LaunchAgentLoginManager.resolveExecutablePath prefers installed /Applications bundle over build artifact")
+    func launchAgentPathResolutionPriority() throws {
+        let tmpRoot = FileManager.default.temporaryDirectory.appendingPathComponent("dayhelm-test-resolve-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tmpRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmpRoot) }
+
+        func makeExec(at relPath: String) throws -> String {
+            let url = tmpRoot.appendingPathComponent(relPath)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("#!/bin/sh\nexit 0\n".utf8).write(to: url)
+            try FileManager.default.setAttributes([.posixPermissions: NSNumber(value: Int16(0o755))], ofItemAtPath: url.path)
+            return url.path
+        }
+
+        let buildBundleURL = tmpRoot.appendingPathComponent("repo/build/DayHelm.app", isDirectory: true)
+        let buildExec = try makeExec(at: "repo/build/DayHelm.app/Contents/MacOS/DayHelm")
+        let sysExec = try makeExec(at: "Applications/DayHelm.app/Contents/MacOS/DayHelm")
+        let userExec = try makeExec(at: "Home/Applications/DayHelm.app/Contents/MacOS/DayHelm")
+
+        let resolvedFromBuild = LaunchAgentLoginManager.resolveExecutablePath(
+            currentBundleURL: buildBundleURL,
+            currentExecutablePath: buildExec,
+            candidateExecutablePaths: [sysExec, userExec]
+        )
+        #expect(resolvedFromBuild == sysExec)
+
+        let installedExec = try makeExec(at: "CustomApps/DayHelm.app/Contents/MacOS/DayHelm")
+        let installedBundleURL = tmpRoot.appendingPathComponent("CustomApps/DayHelm.app", isDirectory: true)
+        let resolvedFromInstalled = LaunchAgentLoginManager.resolveExecutablePath(
+            currentBundleURL: installedBundleURL,
+            currentExecutablePath: installedExec,
+            candidateExecutablePaths: [sysExec, userExec]
+        )
+        #expect(resolvedFromInstalled == installedExec)
+
+        let resolvedNone = LaunchAgentLoginManager.resolveExecutablePath(
+            currentBundleURL: tmpRoot.appendingPathComponent(".build/debug"),
+            currentExecutablePath: tmpRoot.appendingPathComponent(".build/debug/DayHelmApp").path,
+            candidateExecutablePaths: [
+                tmpRoot.appendingPathComponent("Missing1/DayHelm.app/Contents/MacOS/DayHelm").path,
+                tmpRoot.appendingPathComponent("Missing2/DayHelm.app/Contents/MacOS/DayHelm").path
+            ]
+        )
+        #expect(resolvedNone == nil)
+    }
+
+    @Test("HybridActivityCoordinator syncs launchAtLogin to manager and rolls back config on failure")
+    @MainActor
+    func coordinatorLaunchAtLoginSyncAndRollback() throws {
+        let t0 = Date(timeIntervalSince1970: 1_760_302_000)
+        let clock = ManualClock(now: t0)
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("dayhelm-test-coord-launch-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+
+        let store = DayHelmStore(directory: tmpDir)
+        let launchAgentsDir = tmpDir.appendingPathComponent("LaunchAgents", isDirectory: true)
+        let fakeExec = tmpDir.appendingPathComponent("Applications/DayHelm.app/Contents/MacOS/DayHelm")
+        try FileManager.default.createDirectory(at: fakeExec.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("#!/bin/sh\nexit 0\n".utf8).write(to: fakeExec)
+        try FileManager.default.setAttributes([.posixPermissions: NSNumber(value: Int16(0o755))], ofItemAtPath: fakeExec.path)
+
+        let realManager = LaunchAgentLoginManager(
+            bundleIdentifier: "com.dayhelm.app",
+            launchAgentsDirectory: launchAgentsDir,
+            executableResolver: { fakeExec.path }
+        )
+
+        let coordinator = HybridActivityCoordinator(
+            engine: DayHelmEngine(budgets: [], clock: clock),
+            store: store,
+            almaClient: nil,
+            inspector: MockInspector(sample: ActivitySample(
+                timestamp: t0, appName: "Xcode", bundleId: "com.apple.dt.Xcode", windowTitle: "Test.swift", url: nil, idleSeconds: 0, screenLocked: false, inputActive: true
+            )),
+            clock: clock,
+            launchAtLoginManager: realManager
+        )
+
+        #expect(coordinator.recorderSettings.launchAtLogin == false)
+        #expect(coordinator.launchAtLoginState == .disabled)
+        #expect(coordinator.launchAtLoginError == nil)
+
+        coordinator.setLaunchAtLogin(true)
+        #expect(coordinator.recorderSettings.launchAtLogin == true)
+        #expect(coordinator.launchAtLoginState == .enabled(executablePath: fakeExec.path))
+        #expect(coordinator.launchAtLoginError == nil)
+        #expect(store.loadSettings().launchAtLogin == true)
+        #expect(FileManager.default.fileExists(atPath: realManager.plistURL.path))
+
+        coordinator.setLaunchAtLogin(false)
+        #expect(coordinator.recorderSettings.launchAtLogin == false)
+        #expect(coordinator.launchAtLoginState == .disabled)
+        #expect(store.loadSettings().launchAtLogin == false)
+        #expect(!FileManager.default.fileExists(atPath: realManager.plistURL.path))
+
+        // Failure case: manager throws appBundleNotInstalled -> rolls back settings & reports error
+        let failingManager = LaunchAgentLoginManager(
+            bundleIdentifier: "com.dayhelm.app",
+            launchAgentsDirectory: launchAgentsDir,
+            executableResolver: { nil }
+        )
+        let failingCoordinator = HybridActivityCoordinator(
+            engine: DayHelmEngine(budgets: [], clock: clock),
+            store: store,
+            almaClient: nil,
+            inspector: MockInspector(sample: ActivitySample(
+                timestamp: t0, appName: "Xcode", bundleId: "com.apple.dt.Xcode", windowTitle: "Test.swift", url: nil, idleSeconds: 0, screenLocked: false, inputActive: true
+            )),
+            clock: clock,
+            launchAtLoginManager: failingManager
+        )
+        failingCoordinator.setLaunchAtLogin(true)
+        #expect(failingCoordinator.recorderSettings.launchAtLogin == false)
+        #expect(failingCoordinator.launchAtLoginState == .disabled)
+        #expect(failingCoordinator.launchAtLoginError != nil)
+        #expect(store.loadSettings().launchAtLogin == false)
+    }
+
     private final class MockAlmaTransport: AlmaHTTPTransport, @unchecked Sendable {
         let handler: @Sendable (URL) throws -> (Data, URLResponse)
         init(handler: @escaping @Sendable (URL) throws -> (Data, URLResponse)) {
