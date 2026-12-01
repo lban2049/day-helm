@@ -7,6 +7,7 @@
 
   *Steer your focus while today is still unfolding — instead of regretting yesterday's report tomorrow.*
 
+  [![Release](https://img.shields.io/github/v/release/lban2049/day-helm?style=flat-square&color=3B82F6)](https://github.com/lban2049/day-helm/releases/latest)
   [![CI](https://github.com/lban2049/day-helm/actions/workflows/ci.yml/badge.svg)](https://github.com/lban2049/day-helm/actions/workflows/ci.yml)
   [![Platform](https://img.shields.io/badge/platform-macOS%2014.0%2B-1f2937?style=flat-square&logo=apple)](Package.swift)
   [![Swift](https://img.shields.io/badge/Swift-5.10%2B-F05138?style=flat-square&logo=swift&logoColor=white)](Package.swift)
@@ -101,10 +102,21 @@ Living unobtrusively in your macOS menu bar, DayHelm lets you set **minimum dail
 ## Quick Start
 
 ### Requirements
-- **macOS 14.0 (Sonoma)** or later (Apple Silicon recommended)
-- **Swift 5.10+** (Xcode Command Line Tools are sufficient; full Xcode IDE not required)
+- **macOS 14.0 (Sonoma)** or later (Universal binary supports both **Apple Silicon** and **Intel** Macs)
+- Building from source requires **Swift 5.10+** (Xcode Command Line Tools are sufficient; full Xcode IDE not required)
 
-### Option 1: 30-Second Zero-Permission Synthetic Demo
+### Option 1: Download Prebuilt Installer (Recommended)
+
+Download **`DayHelm-v0.1.0-macOS-Universal.dmg`** (or `.zip`) from [GitHub Releases](https://github.com/lban2049/day-helm/releases/latest):
+
+1. Open the `.dmg` and drag `DayHelm.app` into `Applications`.
+2. Because this open-source build is ad-hoc signed (not yet Apple-notarized), clear the quarantine attribute on first launch if macOS Gatekeeper blocks it:
+   ```bash
+   xattr -cr /Applications/DayHelm.app
+   open /Applications/DayHelm.app
+   ```
+
+### Option 2: 30-Second Zero-Permission Synthetic Demo
 
 Preview the full dashboard, spectrum ribbon, daily stats, HUD toast, and session history without granting any permissions or writing personal data:
 
@@ -119,7 +131,7 @@ cd day-helm
 ./build/DayHelm.app/Contents/MacOS/DayHelm --synthetic-demo
 ```
 
-### Option 2: Build & Install to `/Applications`
+### Option 3: Build from Source & Install to `/Applications`
 
 ```bash
 ./scripts/install-app.sh --launch

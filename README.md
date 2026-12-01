@@ -7,6 +7,7 @@
 
   *掌舵今天的方向，在偏航时及时校准——而不是等明天对着报表懊悔。*
 
+  [![Release](https://img.shields.io/github/v/release/lban2049/day-helm?style=flat-square&color=3B82F6)](https://github.com/lban2049/day-helm/releases/latest)
   [![CI](https://github.com/lban2049/day-helm/actions/workflows/ci.yml/badge.svg)](https://github.com/lban2049/day-helm/actions/workflows/ci.yml)
   [![Platform](https://img.shields.io/badge/platform-macOS%2014.0%2B-1f2937?style=flat-square&logo=apple)](Package.swift)
   [![Swift](https://img.shields.io/badge/Swift-5.10%2B-F05138?style=flat-square&logo=swift&logoColor=white)](Package.swift)
@@ -102,10 +103,21 @@
 ## 快速上手
 
 ### 环境要求
-- **macOS 14.0 (Sonoma)** 及以上（推荐 Apple Silicon）
-- **Swift 5.10+**（Xcode Command Line Tools 即可，无需打开 Xcode IDE）
+- **macOS 14.0 (Sonoma)** 及以上（Universal 原生包同时支持 **Apple Silicon** 与 **Intel** Mac）
+- 若从源码编译，需 **Swift 5.10+**（Xcode Command Line Tools 即可，无需打开 Xcode IDE）
 
-### 方式一：30 秒无权限合成演示（推荐先试看界面）
+### 方式一：直接下载安装包（推荐）
+
+前往 [GitHub Releases 最新版本](https://github.com/lban2049/day-helm/releases/latest) 下载 **`DayHelm-v0.1.0-macOS-Universal.dmg`**（或 `.zip`）：
+
+1. 打开 `.dmg`，将 `DayHelm.app` 拖入 `Applications`（应用程序）目录。
+2. 由于开源版本采用 ad-hoc 本地签名（暂未经过 Apple 公证），首次打开若遇到 macOS 拦截提示，可执行一次清除隔离属性后启动：
+   ```bash
+   xattr -cr /Applications/DayHelm.app
+   open /Applications/DayHelm.app
+   ```
+
+### 方式二：30 秒无权限合成演示（源码试看界面）
 
 无需授予任何系统权限，也不会读写本机任何个人数据，直接启动内置合成数据预览完整仪表盘、光谱条、每日统计、提醒卡片与历史会话界面：
 
@@ -120,7 +132,7 @@ cd day-helm
 ./build/DayHelm.app/Contents/MacOS/DayHelm --synthetic-demo
 ```
 
-### 方式二：安装至 `/Applications` 日常使用
+### 方式三：从源码编译并安装至 `/Applications`
 
 ```bash
 # 编译 Release 版本、签名并安装到 /Applications/DayHelm.app 后自动启动
