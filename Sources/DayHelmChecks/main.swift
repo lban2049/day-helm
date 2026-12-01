@@ -4167,7 +4167,7 @@ struct DayHelmChecksMain {
                 SemanticPayloadSanitizer.shouldAttachOCR(
                     appName: "Google Chrome",
                     windowTitle: "MausBot - Google Chrome",
-                    url: "https://maus-bot.lban2049.xyz/"
+                    url: "https://maus-bot.example.com/"
                 ),
                 true,
                 "Short-title self-hosted web workbench MausBot must attach OCR"
@@ -4176,7 +4176,7 @@ struct DayHelmChecksMain {
                 SemanticPayloadSanitizer.shouldAttachOCR(
                     appName: "Google Chrome",
                     windowTitle: "MausBot",
-                    url: "https://maus-bot.lban2049.xyz/chat"
+                    url: "https://maus-bot.example.com/chat"
                 ),
                 true,
                 "Short-title MausBot even with subpath must attach OCR"
@@ -4185,7 +4185,7 @@ struct DayHelmChecksMain {
                 SemanticPayloadSanitizer.shouldAttachOCR(
                     appName: "Google Chrome",
                     windowTitle: "Memo Inbox - Google Chrome",
-                    url: "https://memo.lban2049.xyz/"
+                    url: "https://memo.example.com/"
                 ),
                 true,
                 "Short/generic self-hosted web app Memo Inbox must attach OCR"
@@ -4194,7 +4194,7 @@ struct DayHelmChecksMain {
                 SemanticPayloadSanitizer.shouldAttachOCR(
                     appName: "Google Chrome",
                     windowTitle: "入站 - Google Chrome",
-                    url: "https://maus-bot.lban2049.xyz/inbound"
+                    url: "https://maus-bot.example.com/inbound"
                 ),
                 true,
                 "Short generic CJK web title 入站 must attach OCR"
@@ -4203,7 +4203,7 @@ struct DayHelmChecksMain {
                 SemanticPayloadSanitizer.shouldAttachOCR(
                     appName: "Google Chrome",
                     windowTitle: "My Custom Workbench Overview",
-                    url: "https://app.lban2049.xyz/"
+                    url: "https://app.example.com/"
                 ),
                 true,
                 "Custom subdomain root workbench without explicit path semantics must attach OCR"
@@ -4333,7 +4333,7 @@ struct DayHelmChecksMain {
                 appName: "Google Chrome",
                 bundleId: "com.google.Chrome",
                 windowTitle: "MausBot - Google Chrome",
-                url: "https://maus-bot.lban2049.xyz/",
+                url: "https://maus-bot.example.com/",
                 idleSeconds: 0
             )
             let inspectorA = MockInspector(currentSample: mausSample0)
@@ -4370,7 +4370,7 @@ struct DayHelmChecksMain {
                     appName: "Google Chrome",
                     bundleId: "com.google.Chrome",
                     windowTitle: "MausBot - Google Chrome",
-                    url: "https://maus-bot.lban2049.xyz/",
+                    url: "https://maus-bot.example.com/",
                     idleSeconds: 0
                 )
                 coordA.pollOnce()
@@ -4385,7 +4385,7 @@ struct DayHelmChecksMain {
                     appName: "Google Chrome",
                     bundleId: "com.google.Chrome",
                     windowTitle: "MausBot - Google Chrome",
-                    url: "https://maus-bot.lban2049.xyz/",
+                    url: "https://maus-bot.example.com/",
                     idleSeconds: 0
                 )
                 coordA.pollOnce()
@@ -4404,7 +4404,7 @@ struct DayHelmChecksMain {
                     appName: "Google Chrome",
                     bundleId: "com.google.Chrome",
                     windowTitle: "Memo Inbox - Google Chrome",
-                    url: "https://memo.lban2049.xyz/",
+                    url: "https://memo.example.com/",
                     idleSeconds: 0
                 )
                 coordA.handleWindowContextChangedForTesting()
@@ -4416,7 +4416,7 @@ struct DayHelmChecksMain {
                     appName: "Google Chrome",
                     bundleId: "com.google.Chrome",
                     windowTitle: "Memo Inbox - Google Chrome",
-                    url: "https://memo.lban2049.xyz/",
+                    url: "https://memo.example.com/",
                     idleSeconds: 0
                 )
                 coordA.pollOnce()
@@ -4429,7 +4429,7 @@ struct DayHelmChecksMain {
                 appName: "Google Chrome",
                 bundleId: "com.google.Chrome",
                 windowTitle: "Memo Inbox - Google Chrome",
-                url: "https://memo.lban2049.xyz/",
+                url: "https://memo.example.com/",
                 idleSeconds: 0
             )
             let savedMemoOCR = try await recorderA.processCapturedImage(
@@ -4495,7 +4495,7 @@ struct DayHelmChecksMain {
                 appName: "Google Chrome",
                 bundleId: "com.google.Chrome",
                 windowTitle: "MausBot - Google Chrome",
-                url: "https://maus-bot.lban2049.xyz/",
+                url: "https://maus-bot.example.com/",
                 idleSeconds: 0
             ))
             let coordB = await MainActor.run {
@@ -4530,7 +4530,7 @@ struct DayHelmChecksMain {
                     appName: "Google Chrome",
                     bundleId: "com.google.Chrome",
                     windowTitle: "MausBot - Google Chrome",
-                    url: "https://maus-bot.lban2049.xyz/",
+                    url: "https://maus-bot.example.com/",
                     idleSeconds: 0
                 )
                 coordB.handleWindowContextChangedForTesting()
@@ -4708,15 +4708,15 @@ struct DayHelmChecksMain {
             let t0 = baseDate()
 
             // 1. Subdomain & channel isolation in semanticContextKey (even when titles are nil or identical)
-            let taskEmptyTitle = ActivitySample(timestamp: t0, appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: nil, url: "https://task.lban2049.xyz", idleSeconds: 0)
-            let mausEmptyTitle = ActivitySample(timestamp: t0, appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: nil, url: "https://maus-bot.lban2049.xyz", idleSeconds: 0)
+            let taskEmptyTitle = ActivitySample(timestamp: t0, appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: nil, url: "https://task.example.com", idleSeconds: 0)
+            let mausEmptyTitle = ActivitySample(timestamp: t0, appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: nil, url: "https://maus-bot.example.com", idleSeconds: 0)
             try check(
                 SemanticPayloadSanitizer.semanticContextKey(for: taskEmptyTitle) != SemanticPayloadSanitizer.semanticContextKey(for: mausEmptyTitle),
                 "Different subdomains with nil title must produce distinct semanticContextKeys"
             )
 
-            let taskDashTitle = ActivitySample(timestamp: t0, appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "Dashboard - Google Chrome - Work", url: "https://task.lban2049.xyz/", idleSeconds: 0)
-            let mausDashTitle = ActivitySample(timestamp: t0, appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "Dashboard - Google Chrome - Work", url: "https://maus-bot.lban2049.xyz/", idleSeconds: 0)
+            let taskDashTitle = ActivitySample(timestamp: t0, appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "Dashboard - Google Chrome - Work", url: "https://task.example.com/", idleSeconds: 0)
+            let mausDashTitle = ActivitySample(timestamp: t0, appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "Dashboard - Google Chrome - Work", url: "https://maus-bot.example.com/", idleSeconds: 0)
             try check(
                 SemanticPayloadSanitizer.semanticContextKey(for: taskDashTitle) != SemanticPayloadSanitizer.semanticContextKey(for: mausDashTitle),
                 "Different subdomains with identical title must produce distinct semanticContextKeys"
@@ -4734,14 +4734,14 @@ struct DayHelmChecksMain {
             let isoClock = ManualClock(now: t0)
             let isoEngine = DayHelmEngine(budgets: sampleBudgets(), clock: isoClock)
             isoEngine.setAutoTrackingActive(true)
-            let vikunjaSample = ActivitySample(timestamp: t0, appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "Vikunja - Google Chrome", url: "https://task.lban2049.xyz/projects/1", idleSeconds: 0)
+            let vikunjaSample = ActivitySample(timestamp: t0, appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "Vikunja - Google Chrome", url: "https://task.example.com/projects/1", idleSeconds: 0)
             isoEngine.applyAutoCategory(AutoActivityIds.modeCategoryId(for: .research), activityMode: .research, at: t0)
             isoEngine.ingest(vikunjaSample)
             isoEngine.stampSemanticGroup("mode:research", forContextKey: SemanticPayloadSanitizer.semanticContextKey(for: vikunjaSample), at: t0)
 
             let tMaus = t0.addingTimeInterval(15)
             isoClock.advance(by: 15)
-            let mausSample = ActivitySample(timestamp: tMaus, appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "MausBot - Google Chrome", url: "https://maus-bot.lban2049.xyz/", idleSeconds: 0)
+            let mausSample = ActivitySample(timestamp: tMaus, appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "MausBot - Google Chrome", url: "https://maus-bot.example.com/", idleSeconds: 0)
             isoEngine.ingest(mausSample)
             isoEngine.applyAutoCategory(AutoActivityIds.modeCategoryId(for: .build), activityMode: .build, at: tMaus)
             isoEngine.stampSemanticGroup("mode:build", forContextKey: SemanticPayloadSanitizer.semanticContextKey(for: mausSample), at: tMaus)
@@ -4865,12 +4865,12 @@ struct DayHelmChecksMain {
             replyBox.set(MockReply(mode: "research", project: "none", confidence: 0.76, sameTask: 0.40, delayGate: nil))
             clock.advance(by: 2.0)
             await MainActor.run {
-                inspector.currentSample = ActivitySample(timestamp: clock.now(), appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "Vikunja Tasks - Google Chrome", url: "https://task.lban2049.xyz/", idleSeconds: 0)
+                inspector.currentSample = ActivitySample(timestamp: clock.now(), appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "Vikunja Tasks - Google Chrome", url: "https://task.example.com/", idleSeconds: 0)
                 coordinator.pollOnce()
             }
             clock.advance(by: 1.0)
             await MainActor.run {
-                inspector.currentSample = ActivitySample(timestamp: clock.now(), appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "Vikunja Tasks - Google Chrome", url: "https://task.lban2049.xyz/", idleSeconds: 0)
+                inspector.currentSample = ActivitySample(timestamp: clock.now(), appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "Vikunja Tasks - Google Chrome", url: "https://task.example.com/", idleSeconds: 0)
                 coordinator.pollOnce()
             }
             try await waitUntil("Pending-confirmation Jev decision logged") {
@@ -4886,7 +4886,7 @@ struct DayHelmChecksMain {
             // Advance >= 1.2s -> dwell confirm commits research and stamps ONLY Vikunja span
             clock.advance(by: 1.3)
             await MainActor.run {
-                inspector.currentSample = ActivitySample(timestamp: clock.now(), appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "Vikunja Tasks - Google Chrome", url: "https://task.lban2049.xyz/", idleSeconds: 0)
+                inspector.currentSample = ActivitySample(timestamp: clock.now(), appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "Vikunja Tasks - Google Chrome", url: "https://task.example.com/", idleSeconds: 0)
                 coordinator.pollOnce()
             }
             try await MainActor.run {
@@ -4905,12 +4905,12 @@ struct DayHelmChecksMain {
             replyBox.set(MockReply(mode: "break", project: "none", confidence: 0.99, sameTask: 0.05, delayGate: slowGate))
             clock.advance(by: 2.0)
             await MainActor.run {
-                inspector.currentSample = ActivitySample(timestamp: clock.now(), appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "Slow Tab - Google Chrome", url: "https://slow.lban2049.xyz/", idleSeconds: 0)
+                inspector.currentSample = ActivitySample(timestamp: clock.now(), appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "Slow Tab - Google Chrome", url: "https://slow.example.com/", idleSeconds: 0)
                 coordinator.pollOnce()
             }
             clock.advance(by: 1.0)
             await MainActor.run {
-                inspector.currentSample = ActivitySample(timestamp: clock.now(), appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "Slow Tab - Google Chrome", url: "https://slow.lban2049.xyz/", idleSeconds: 0)
+                inspector.currentSample = ActivitySample(timestamp: clock.now(), appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "Slow Tab - Google Chrome", url: "https://slow.example.com/", idleSeconds: 0)
                 coordinator.pollOnce()
             }
             try await waitUntil("Slow Jev request entered transport") {
@@ -4944,26 +4944,26 @@ struct DayHelmChecksMain {
                 try checkEqual(coordinator.activeActivityMode, .build, "Late Jev response must NOT flip activeActivityMode to breakTime")
                 try checkEqual(engine.currentSemanticGroup, "mode:build", "Late Jev response must keep currentSemanticGroup as mode:build")
                 try checkEqual(engine.enrichedSpans.last?.semanticGroup, "mode:build", "Late Jev response must NOT pollute _currentSemanticGroup on subsequent spans")
-                let slowSpans = engine.enrichedSpans.filter { $0.url == "https://slow.lban2049.xyz/" }
+                let slowSpans = engine.enrichedSpans.filter { $0.url == "https://slow.example.com/" }
                 try check(!slowSpans.contains(where: { $0.semanticGroup == "break" }), "Late Jev response must NOT stamp slow tab span when user already left")
             }
 
-            // Cache WAS stored for slow.lban2049.xyz: switching back and settling >= 0.45s switches via cache with 0 extra API calls
+            // Cache WAS stored for slow.example.com: switching back and settling >= 0.45s switches via cache with 0 extra API calls
             let callsAfterLate = jevCalls.get()
             clock.advance(by: 2.0)
             await MainActor.run {
-                inspector.currentSample = ActivitySample(timestamp: clock.now(), appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "Slow Tab - Google Chrome", url: "https://slow.lban2049.xyz/", idleSeconds: 0)
+                inspector.currentSample = ActivitySample(timestamp: clock.now(), appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "Slow Tab - Google Chrome", url: "https://slow.example.com/", idleSeconds: 0)
                 coordinator.pollOnce()
             }
             clock.advance(by: 0.6)
             try await MainActor.run {
-                inspector.currentSample = ActivitySample(timestamp: clock.now(), appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "Slow Tab - Google Chrome", url: "https://slow.lban2049.xyz/", idleSeconds: 0)
+                inspector.currentSample = ActivitySample(timestamp: clock.now(), appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "Slow Tab - Google Chrome", url: "https://slow.example.com/", idleSeconds: 0)
                 coordinator.pollOnce()
                 try checkEqual(coordinator.activeActivityMode, .breakTime, "Cached late response should activate when user returns for >= 0.45s")
                 try checkEqual(jevCalls.get(), callsAfterLate, "Cache hit on slow tab must make 0 additional Jev calls")
                 try checkEqual(engine.enrichedSpans.last?.semanticGroup, "break", "Cache hit after genuine adoption must stamp slow tab span")
-                let vikunjaStillResearch = engine.enrichedSpans.filter { $0.url == "https://task.lban2049.xyz/" }
-                try check(vikunjaStillResearch.allSatisfy { $0.semanticGroup == "mode:research" }, "Cache hit stamp on slow.lban2049.xyz must NOT overwrite task.lban2049.xyz")
+                let vikunjaStillResearch = engine.enrichedSpans.filter { $0.url == "https://task.example.com/" }
+                try check(vikunjaStillResearch.allSatisfy { $0.semanticGroup == "mode:research" }, "Cache hit stamp on slow.example.com must NOT overwrite task.example.com")
             }
 
             // 3d. manualPin interception: an in-flight Jev response returning 'break' after user manually selected 'ecommerce' must NOT overwrite span or currentSemanticGroup
@@ -4975,12 +4975,12 @@ struct DayHelmChecksMain {
             replyBox.set(MockReply(mode: "break", project: "none", confidence: 0.99, sameTask: 0.05, delayGate: pinGate))
             clock.advance(by: 2.0)
             await MainActor.run {
-                inspector.currentSample = ActivitySample(timestamp: clock.now(), appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "Shop Admin - Google Chrome", url: "https://shop.lban2049.xyz/", idleSeconds: 0)
+                inspector.currentSample = ActivitySample(timestamp: clock.now(), appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "Shop Admin - Google Chrome", url: "https://shop.example.com/", idleSeconds: 0)
                 coordinator.pollOnce()
             }
             clock.advance(by: 1.0)
             await MainActor.run {
-                inspector.currentSample = ActivitySample(timestamp: clock.now(), appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "Shop Admin - Google Chrome", url: "https://shop.lban2049.xyz/", idleSeconds: 0)
+                inspector.currentSample = ActivitySample(timestamp: clock.now(), appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "Shop Admin - Google Chrome", url: "https://shop.example.com/", idleSeconds: 0)
                 coordinator.pollOnce()
             }
             try await waitUntil("Pin-test Jev request entered transport") {
@@ -5006,7 +5006,7 @@ struct DayHelmChecksMain {
                 try checkEqual(engine.enrichedSpans.last?.semanticGroup, "proj:ecommerce", "manualPin-intercepted Jev response must NOT overwrite span semanticGroup to 'break'")
             }
 
-            // Switching to cached Zed (>= 0.45s) breaks context-scoped manualPin -> switches to build, then returning to shop.lban2049.xyz hits manualOverride -> restores proj:ecommerce & stamps span
+            // Switching to cached Zed (>= 0.45s) breaks context-scoped manualPin -> switches to build, then returning to shop.example.com hits manualOverride -> restores proj:ecommerce & stamps span
             clock.advance(by: 2.0)
             await MainActor.run {
                 inspector.currentSample = ActivitySample(timestamp: clock.now(), appName: "Zed", bundleId: "dev.zed.Zed", windowTitle: "main.swift", idleSeconds: 0)
@@ -5022,7 +5022,7 @@ struct DayHelmChecksMain {
 
             clock.advance(by: 2.0)
             try await MainActor.run {
-                inspector.currentSample = ActivitySample(timestamp: clock.now(), appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "Shop Admin - Google Chrome", url: "https://shop.lban2049.xyz/", idleSeconds: 0)
+                inspector.currentSample = ActivitySample(timestamp: clock.now(), appName: "Google Chrome", bundleId: "com.google.Chrome", windowTitle: "Shop Admin - Google Chrome", url: "https://shop.example.com/", idleSeconds: 0)
                 coordinator.pollOnce()
                 if case .focusing(let taskId, _) = coordinator.sessionState {
                     try checkEqual(taskId, "ecommerce", "Returning to manually overridden window must restore ecommerce")

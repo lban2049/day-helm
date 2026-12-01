@@ -99,10 +99,9 @@ struct ActivityRecorderTitlebarStatusView: View {
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(.secondary)
                     .frame(width: 24, height: 24)
-                    .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
-            .buttonStyle(.plain)
-            .help("刷新权限状态、统计与会话列表")
+            .buttonStyle(TelemetryHoverButtonStyle(cornerRadius: 6))
+            .help("刷新权限状态、统计与会话列表 (⌘R)")
         }
         .padding(.vertical, 2)
         .fixedSize()
@@ -173,6 +172,7 @@ struct ActivityRecorderView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor))
+        .background(keyboardShortcutBindings)
         .onAppear {
             refreshAll()
         }
@@ -205,6 +205,29 @@ struct ActivityRecorderView: View {
         if let id = navState.selectedSessionId {
             selectedDetail = coordinator.loadSessionDetail(sessionId: id)
         }
+    }
+
+    private var keyboardShortcutBindings: some View {
+        Group {
+            Button("") { navState.activeSection = .tasks }
+                .keyboardShortcut("1", modifiers: .command)
+            Button("") { navState.activeSection = .dailyStats }
+                .keyboardShortcut("2", modifiers: .command)
+            Button("") { navState.activeSection = .jev }
+                .keyboardShortcut("3", modifiers: .command)
+            Button("") { navState.activeSection = .capture }
+                .keyboardShortcut("4", modifiers: .command)
+            Button("") { navState.activeSection = .privacyStorage }
+                .keyboardShortcut("5", modifiers: .command)
+            Button("") { navState.activeSection = .history }
+                .keyboardShortcut("6", modifiers: .command)
+            Button("") { navState.refreshNonce += 1 }
+                .keyboardShortcut("r", modifiers: .command)
+        }
+        .labelsHidden()
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .allowsHitTesting(false)
     }
 
     private func ensureSelection() {
@@ -350,6 +373,7 @@ private struct ActivityRecorderSettingsTab: View {
     @State private var jevTestStatusMessage: String?
     @State private var jevTestStatusIsError: Bool = false
     @State private var jevLogFilter: JevLogFilter = .all
+    @State private var showResetConfirmation: Bool = false
 
     private enum JevLogFilter: String, CaseIterable {
         case all = "全部"
@@ -468,6 +492,15 @@ private struct ActivityRecorderSettingsTab: View {
             }
         } message: { _ in
             Text("删除后将从今日事项配额与快捷切换列表移除，今日已记录的时间片段仍保留在本地日志中。")
+        }
+        .alert("确认恢复全部默认采集与显示设置？", isPresented: $showResetConfirmation) {
+            Button("恢复默认", role: .destructive) {
+                draft = RecorderDraftSettings(from: .default)
+                commitDraft()
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("将重置采集参数、OCR 设置、敏感应用列表、菜单栏密度及 Jev 开关（已配置的焦点事项与历史数据不受影响）。")
         }
         .onChange(of: coordinator.recorderSettings) { _, newSettings in
             let incoming = RecorderDraftSettings(from: newSettings)
@@ -620,7 +653,7 @@ private struct ActivityRecorderSettingsTab: View {
     // MARK: 1. Overview Card
 
     private var overviewCard: some View {
-        RecorderSectionCard {
+        TelemetrySectionCard {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top, spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
@@ -714,16 +747,15 @@ private struct ActivityRecorderSettingsTab: View {
                     .foregroundStyle(.tertiary)
             }
 
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 3.5, style: .continuous)
-                        .fill(Color.primary.opacity(0.08))
-                    RoundedRectangle(cornerRadius: 3.5, style: .continuous)
-                        .fill(barColor)
-                        .frame(width: max(used > 0 ? 4 : 0, geo.size.width * ratio))
-                }
-            }
-            .frame(height: 6)
+            TelemetryProgressBar(
+                ratio: ratio,
+                color: barColor,
+                trackColor: Color.primary.opacity(0.08),
+                height: 6,
+                cornerRadius: 3.5,
+                minWidthWhenPositive: 4,
+                isPositive: used > 0
+            )
         }
         .padding(.top, 2)
     }
@@ -773,7 +805,7 @@ private struct ActivityRecorderSettingsTab: View {
     // MARK: 2. macOS Permissions Card
 
     private var permissionsCard: some View {
-        RecorderSectionCard {
+        TelemetrySectionCard {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Label("macOS 权限", systemImage: "checkmark.shield")
@@ -851,7 +883,7 @@ private struct ActivityRecorderSettingsTab: View {
     // MARK: 3. Capture Timing Card
 
     private var captureTimingCard: some View {
-        RecorderSectionCard {
+        TelemetrySectionCard {
             VStack(alignment: .leading, spacing: 12) {
                 Label("采集", systemImage: "bolt")
                     .font(.system(size: 12.5, weight: .semibold))
@@ -901,7 +933,7 @@ private struct ActivityRecorderSettingsTab: View {
     // MARK: 4. OCR & Input Card
 
     private var ocrAndInputCard: some View {
-        RecorderSectionCard {
+        TelemetrySectionCard {
             VStack(alignment: .leading, spacing: 12) {
                 Label("OCR 与输入", systemImage: "doc.text.viewfinder")
                     .font(.system(size: 12.5, weight: .semibold))
@@ -972,7 +1004,7 @@ private struct ActivityRecorderSettingsTab: View {
     // MARK: 5. Sensitive Apps Card
 
     private var sensitiveAppsCard: some View {
-        RecorderSectionCard {
+        TelemetrySectionCard {
             VStack(alignment: .leading, spacing: 8) {
                 Label("敏感应用（永不采集）", systemImage: "exclamationmark.shield")
                     .font(.system(size: 12.5, weight: .semibold))
@@ -998,7 +1030,7 @@ private struct ActivityRecorderSettingsTab: View {
     // MARK: 6. Storage Quota Card
 
     private var storageQuotaCard: some View {
-        RecorderSectionCard {
+        TelemetrySectionCard {
             VStack(alignment: .leading, spacing: 12) {
                 Label("存储配额", systemImage: "externaldrive")
                     .font(.system(size: 12.5, weight: .semibold))
@@ -1053,7 +1085,7 @@ private struct ActivityRecorderSettingsTab: View {
     // MARK: 7. Recent Sessions Compact Preview Card
 
     private var recentSessionsCard: some View {
-        RecorderSectionCard {
+        TelemetrySectionCard {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Label("最近会话", systemImage: "clock")
@@ -1092,10 +1124,21 @@ private struct ActivityRecorderSettingsTab: View {
                             } label: {
                                 HStack(spacing: 8) {
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(RecorderFormatting.sessionTitle(session))
-                                            .font(.system(size: 11.5, weight: .semibold))
-                                            .foregroundStyle(.primary)
-                                            .lineLimit(1)
+                                        HStack(spacing: 5) {
+                                            Text(RecorderFormatting.sessionTitle(session))
+                                                .font(.system(size: 11.5, weight: .semibold))
+                                                .foregroundStyle(.primary)
+                                                .lineLimit(1)
+
+                                            if session.isMeeting {
+                                                Text("会议")
+                                                    .font(.system(size: 9, weight: .semibold))
+                                                    .foregroundStyle(DayHelmColors.violetAccent)
+                                                    .padding(.horizontal, 5)
+                                                    .padding(.vertical, 1)
+                                                    .background(DayHelmColors.violetAccent.opacity(0.14), in: Capsule())
+                                            }
+                                        }
 
                                         HStack(spacing: 4) {
                                             Text(RecorderFormatting.relativeTime(ms: session.startedAt))
@@ -1125,13 +1168,13 @@ private struct ActivityRecorderSettingsTab: View {
                                 }
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 8)
-                                .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5)
-                                )
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(TelemetryHoverButtonStyle(
+                                cornerRadius: 7,
+                                normalBackground: DayHelmColors.subtleSurface,
+                                hoverBackground: DayHelmColors.subtleSurfaceHover,
+                                borderColor: DayHelmColors.subtleBorder
+                            ))
                         }
                     }
                 }
@@ -1170,8 +1213,7 @@ private struct ActivityRecorderSettingsTab: View {
             Spacer()
 
             Button("恢复默认") {
-                draft = RecorderDraftSettings(from: .default)
-                commitDraft()
+                showResetConfirmation = true
             }
             .buttonStyle(.plain)
             .font(.system(size: 11))
@@ -1251,7 +1293,7 @@ private struct ActivityRecorderSettingsTab: View {
 
     private var tasksManagementSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            RecorderSectionCard {
+            TelemetrySectionCard {
                 HStack(alignment: .center, spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 8) {
@@ -1285,14 +1327,21 @@ private struct ActivityRecorderSettingsTab: View {
                             Text("新增事项")
                                 .font(.system(size: 11.5, weight: .semibold))
                         }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5.5)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
-                    .tint(DayHelmColors.primaryBlue)
+                    .buttonStyle(TelemetryHoverButtonStyle(
+                        cornerRadius: 6,
+                        normalBackground: DayHelmColors.primaryBlue,
+                        hoverBackground: DayHelmColors.primaryBlue.opacity(0.88),
+                        borderColor: .clear,
+                        hoverBorderColor: .clear
+                    ))
                 }
             }
 
-            RecorderSectionCard {
+            TelemetrySectionCard {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(alignment: .center, spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -1326,7 +1375,7 @@ private struct ActivityRecorderSettingsTab: View {
             }
 
             if coordinator.taskProgressList.isEmpty {
-                RecorderSectionCard {
+                TelemetrySectionCard {
                     VStack(spacing: 10) {
                         Image(systemName: "tray")
                             .font(.system(size: 22))
@@ -1389,7 +1438,7 @@ private struct ActivityRecorderSettingsTab: View {
     }
 
     private var jevAutoTrackingCard: some View {
-        RecorderSectionCard {
+        TelemetrySectionCard {
             VStack(alignment: .leading, spacing: 11) {
                 HStack(alignment: .top, spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
@@ -1588,7 +1637,7 @@ private struct ActivityRecorderSettingsTab: View {
             ? String(format: "%.1fk", Double(totalTokens) / 1000.0)
             : "\(totalTokens)"
 
-        return RecorderSectionCard {
+        return TelemetrySectionCard {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .center, spacing: 8) {
                     Image(systemName: "list.bullet.rectangle.portrait")
@@ -1926,7 +1975,7 @@ private struct TaskSettingsRowCard: View {
     }
 
     var body: some View {
-        RecorderSectionCard {
+        TelemetrySectionCard {
             VStack(alignment: .leading, spacing: 9) {
                 HStack(alignment: .center, spacing: 8) {
                     Circle()
@@ -1965,9 +2014,8 @@ private struct TaskSettingsRowCard: View {
                             Image(systemName: "chevron.up")
                                 .font(.system(size: 10, weight: .semibold))
                                 .frame(width: 24, height: 24)
-                                .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TelemetryHoverButtonStyle(cornerRadius: 5))
                         .disabled(!canMoveUp)
                         .opacity(canMoveUp ? 1.0 : 0.35)
                         .help("上移")
@@ -1976,9 +2024,8 @@ private struct TaskSettingsRowCard: View {
                             Image(systemName: "chevron.down")
                                 .font(.system(size: 10, weight: .semibold))
                                 .frame(width: 24, height: 24)
-                                .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TelemetryHoverButtonStyle(cornerRadius: 5))
                         .disabled(!canMoveDown)
                         .opacity(canMoveDown ? 1.0 : 0.35)
                         .help("下移")
@@ -1992,9 +2039,8 @@ private struct TaskSettingsRowCard: View {
                             }
                             .padding(.horizontal, 8)
                             .frame(height: 24)
-                            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TelemetryHoverButtonStyle(cornerRadius: 5))
                         .help("编辑配额与匹配规则")
 
                         Button(action: onDelete) {
@@ -2002,23 +2048,26 @@ private struct TaskSettingsRowCard: View {
                                 .font(.system(size: 10.5))
                                 .foregroundStyle(DayHelmColors.destructiveRed)
                                 .frame(width: 24, height: 24)
-                                .background(DayHelmColors.destructiveRed.opacity(0.10), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TelemetryHoverButtonStyle(
+                            cornerRadius: 5,
+                            normalBackground: DayHelmColors.destructiveRed.opacity(0.10),
+                            hoverBackground: DayHelmColors.destructiveRed.opacity(0.18),
+                            borderColor: DayHelmColors.destructiveRed.opacity(0.18),
+                            hoverBorderColor: DayHelmColors.destructiveRed.opacity(0.35)
+                        ))
                         .help("删除事项")
                     }
                 }
 
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: 3, style: .continuous)
-                            .fill(barColor.opacity(0.12))
-                        RoundedRectangle(cornerRadius: 3, style: .continuous)
-                            .fill(barColor)
-                            .frame(width: max(progressRatio > 0 ? 4 : 0, geo.size.width * progressRatio))
-                    }
-                }
-                .frame(height: 5)
+                TelemetryProgressBar(
+                    ratio: progressRatio,
+                    color: barColor,
+                    height: 5,
+                    cornerRadius: 2.5,
+                    minWidthWhenPositive: 4,
+                    isPositive: progressRatio > 0
+                )
 
                 if let desc = progress.budget.description, !desc.isEmpty {
                     Text(desc)
@@ -2230,6 +2279,7 @@ private struct TaskBudgetEditorSheet: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
+                .keyboardShortcut(.cancelAction)
 
                 Button("保存") {
                     let trimmedShort = shortName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -2396,21 +2446,6 @@ private struct QuotaDurationEditor: View {
     }
 }
 
-private struct RecorderSectionCard<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        content
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
-            )
-    }
-}
-
 // MARK: - History Tab
 
 private enum SessionDetailSubTab: String, CaseIterable, Hashable {
@@ -2427,6 +2462,7 @@ private struct ActivityRecorderHistoryTab: View {
 
     @State private var detailSubTab: SessionDetailSubTab = .events
     @State private var previewSnapshot: (snapshot: RecordedSnapshot, ocr: RecordedOCRFrame?)?
+    @State private var searchDebounceTask: Task<Void, Never>?
 
     var body: some View {
         HStack(spacing: 0) {
@@ -2481,7 +2517,17 @@ private struct ActivityRecorderHistoryTab: View {
             }
             .padding(10)
             .onChange(of: searchQuery) { _, newValue in
-                coordinator.refreshRecorderSessions(searchQuery: newValue)
+                searchDebounceTask?.cancel()
+                let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+                if trimmed.isEmpty {
+                    coordinator.refreshRecorderSessions(searchQuery: newValue)
+                } else {
+                    searchDebounceTask = Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 150_000_000)
+                        guard !Task.isCancelled else { return }
+                        coordinator.refreshRecorderSessions(searchQuery: newValue)
+                    }
+                }
             }
 
             Divider()
@@ -2526,6 +2572,14 @@ private struct ActivityRecorderHistoryTab: View {
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                     Spacer(minLength: 4)
+                    if session.isMeeting {
+                        Text("会议")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(DayHelmColors.violetAccent)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1.5)
+                            .background(DayHelmColors.violetAccent.opacity(0.14), in: Capsule())
+                    }
                     if session.endedAt == nil {
                         Text("活跃")
                             .font(.system(size: 9.5, weight: .bold))
@@ -2565,19 +2619,14 @@ private struct ActivityRecorderHistoryTab: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                isSelected ? DayHelmColors.primaryBlue.opacity(0.12) : Color.primary.opacity(0.025),
-                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(
-                        isSelected ? DayHelmColors.primaryBlue.opacity(0.55) : Color.primary.opacity(0.06),
-                        lineWidth: isSelected ? 1 : 0.5
-                    )
-            )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TelemetryHoverButtonStyle(
+            cornerRadius: 8,
+            normalBackground: isSelected ? DayHelmColors.primaryBlue.opacity(0.12) : DayHelmColors.cardBackground,
+            hoverBackground: isSelected ? DayHelmColors.primaryBlue.opacity(0.16) : DayHelmColors.subtleSurfaceHover,
+            borderColor: isSelected ? DayHelmColors.primaryBlue.opacity(0.55) : DayHelmColors.cardBorder,
+            hoverBorderColor: isSelected ? DayHelmColors.primaryBlue.opacity(0.75) : Color.primary.opacity(0.18)
+        ))
     }
 
     // MARK: Right Session Detail
@@ -2625,6 +2674,19 @@ private struct ActivityRecorderHistoryTab: View {
                         Text(RecorderFormatting.sessionTitle(session))
                             .font(.system(size: 14, weight: .bold))
                             .lineLimit(2)
+
+                        if session.isMeeting {
+                            HStack(spacing: 3) {
+                                Image(systemName: "video.fill")
+                                    .font(.system(size: 8.5))
+                                Text("会议")
+                                    .font(.system(size: 9.5, weight: .bold))
+                            }
+                            .foregroundStyle(DayHelmColors.violetAccent)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(DayHelmColors.violetAccent.opacity(0.14), in: Capsule())
+                        }
 
                         if session.endedAt == nil {
                             Text("活跃中")
@@ -2777,23 +2839,27 @@ private struct ActivityRecorderHistoryTab: View {
     }
 
     private func eventKindBadge(_ kind: String) -> some View {
-        let color: Color = {
+        let info: (label: String, color: Color) = {
             switch kind {
-            case "app_focus": return DayHelmColors.primaryBlue
-            case "browser_visit": return DayHelmColors.successEmerald
-            case "click", "keypress": return DayHelmColors.violetAccent
-            case "typing_pause": return DayHelmColors.warningAmber
-            default: return .secondary
+            case "app_focus": return ("应用切换", DayHelmColors.primaryBlue)
+            case "browser_visit": return ("网页访问", DayHelmColors.successEmerald)
+            case "click": return ("鼠标点击", DayHelmColors.violetAccent)
+            case "keypress": return ("键盘输入", DayHelmColors.violetAccent)
+            case "typing_pause": return ("输入停顿", DayHelmColors.warningAmber)
+            case "lock": return ("锁屏", .secondary)
+            case "unlock": return ("解锁", DayHelmColors.successEmerald)
+            default: return (kind, .secondary)
             }
         }()
 
-        return Text(kind)
-            .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
-            .foregroundStyle(color)
+        return Text(info.label)
+            .font(.system(size: 9.5, weight: .semibold))
+            .foregroundStyle(info.color)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-            .frame(width: 92, alignment: .leading)
+            .frame(width: 66, alignment: .center)
+            .background(info.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+            .help("原始事件类型：\(kind)")
     }
 
     // MARK: Snapshots & OCR
@@ -2825,7 +2891,7 @@ private struct ActivityRecorderHistoryTab: View {
                             !snapshots.contains(where: { $0.id == frame.snapshotId })
                         }
                         ForEach(orphanOCR) { frame in
-                            RecorderSectionCard {
+                            TelemetrySectionCard {
                                 VStack(alignment: .leading, spacing: 6) {
                                     HStack {
                                         Text("OCR 文本 · \(RecorderFormatting.clockTime(ms: frame.createdAt))")
@@ -2868,19 +2934,21 @@ private struct ActivityRecorderHistoryTab: View {
                         .font(.system(size: 11, weight: .bold, design: .monospaced))
                         .monospacedDigit()
 
-                    Text(snapshot.trigger)
-                        .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    Text(RecorderFormatting.snapshotTriggerLabel(snapshot.trigger))
+                        .font(.system(size: 9.5, weight: .semibold))
                         .foregroundStyle(DayHelmColors.primaryBlue)
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1.5)
                         .background(DayHelmColors.primaryBlue.opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
+                        .help("触发原因：\(snapshot.trigger)")
 
-                    Text(snapshot.storageTier)
-                        .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                    Text(RecorderFormatting.storageTierLabel(snapshot.storageTier))
+                        .font(.system(size: 9.5, weight: .medium))
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1.5)
                         .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 4))
+                        .help("存储层级：\(snapshot.storageTier)")
 
                     Spacer()
 
@@ -2987,6 +3055,7 @@ private struct SnapshotPreviewSheet: View {
     let onClose: () -> Void
 
     @State private var image: NSImage?
+    @State private var copiedOCR: Bool = false
 
     var body: some View {
         VStack(spacing: 12) {
@@ -2995,7 +3064,7 @@ private struct SnapshotPreviewSheet: View {
                     Text([snapshot.appName, snapshot.windowTitle].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " — "))
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
-                    Text("\(RecorderFormatting.clockTime(ms: snapshot.timestamp)) · \(snapshot.width)×\(snapshot.height) · \(RecorderFormatting.bytes(snapshot.sizeBytes)) · \(snapshot.storageTier)")
+                    Text("\(RecorderFormatting.clockTime(ms: snapshot.timestamp)) · \(snapshot.width)×\(snapshot.height) · \(RecorderFormatting.bytes(snapshot.sizeBytes)) · \(RecorderFormatting.storageTierLabel(snapshot.storageTier))")
                         .font(.system(size: 10.5, design: .monospaced))
                         .foregroundStyle(.secondary)
                 }
@@ -3015,6 +3084,7 @@ private struct SnapshotPreviewSheet: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
+                .keyboardShortcut(.cancelAction)
             }
 
             if let image {
@@ -3036,10 +3106,30 @@ private struct SnapshotPreviewSheet: View {
             }
 
             if let ocrFrame, !ocrFrame.text.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Vision OCR 文本（\(ocrFrame.charCount) 字）")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("Vision OCR 文本（\(ocrFrame.charCount) 字）")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(ocrFrame.text, forType: .string)
+                            copiedOCR = true
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+                                copiedOCR = false
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: copiedOCR ? "checkmark" : "doc.on.doc")
+                                    .font(.system(size: 10))
+                                Text(copiedOCR ? "已复制" : "复制 OCR")
+                                    .font(.system(size: 10.5, weight: .medium))
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.mini)
+                    }
                     ScrollView {
                         Text(ocrFrame.text)
                             .font(.system(size: 11, design: .monospaced))
@@ -3151,5 +3241,28 @@ private enum RecorderFormatting {
             return "\(startStr) – \(timeFormatter.string(from: end))"
         }
         return "\(startStr) – 进行中"
+    }
+
+    static func snapshotTriggerLabel(_ trigger: String) -> String {
+        switch trigger {
+        case "app_focus": return "切窗"
+        case "click": return "点击"
+        case "typing_pause": return "停顿"
+        case "visual_change": return "画面变化"
+        case "heartbeat": return "心跳"
+        case "on_demand_ocr": return "按需OCR"
+        default: return trigger
+        }
+    }
+
+    static func storageTierLabel(_ tier: String) -> String {
+        switch tier {
+        case "hot": return "热存"
+        case "warm": return "温存"
+        case "cold": return "冷存"
+        case "downsampled": return "已降采样"
+        case "pruned": return "已清理"
+        default: return tier
+        }
     }
 }

@@ -83,7 +83,7 @@ final class ActivityRecorderWindowController: NSObject, NSWindowDelegate, NSTool
             }
         } else {
             let created = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 960, height: 780),
+                contentRect: NSRect(x: 0, y: 0, width: 980, height: 780),
                 styleMask: [.titled, .closable, .miniaturizable, .resizable],
                 backing: .buffered,
                 defer: false
@@ -92,7 +92,7 @@ final class ActivityRecorderWindowController: NSObject, NSWindowDelegate, NSTool
             created.titleVisibility = .hidden
             created.titlebarAppearsTransparent = false
             created.toolbarStyle = .unified
-            created.minSize = NSSize(width: 820, height: 620)
+            created.minSize = NSSize(width: 880, height: 640)
             created.isReleasedWhenClosed = false
             created.delegate = self
             created.contentView = NSHostingView(

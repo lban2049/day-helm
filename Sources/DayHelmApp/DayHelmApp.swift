@@ -10,6 +10,10 @@ struct DayHelmEntry {
             Foundation.exit(0)
         }
 
+        if ShowcaseRenderer.runIfRequested(arguments: CommandLine.arguments) {
+            Foundation.exit(0)
+        }
+
         if let result = DayHelmCLI.run(arguments: CommandLine.arguments) {
             if !result.stdout.isEmpty {
                 FileHandle.standardOutput.write(Data(result.stdout.utf8))

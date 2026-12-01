@@ -119,7 +119,7 @@ public struct TaskBudget: Sendable, Equatable, Codable, Identifiable {
   - **第 1 层（`ActivityMode`，内置 6 大类，无需配置）**：`开发构建 (build)`、`内容创作 (create)`、`业务运营 (operate)`、`研究规划 (research)`、`沟通杂务 (comms_admin)`、`休息分心 (break)`，自动按类累计今日时长。
   - **第 2 层（`TaskBudget` 焦点项目，完全可选）**：用户配置了焦点项目时并行判定所属项目（或 `none`），命中项目优先展示项目名与配额进度，未命中或未配置项目时直接展示第 1 层活动大类与今日时长。
 - **零手工确认闭环与语义切换联动**：
-  1. 通过 `NSWorkspace.didActivateApplicationNotification`（跨应用）与前台单 PID `AXWindowChangeObserver`（同应用切窗/浏览器切 Tab，`60ms` 标题合并防抖）在 `< 80ms` 内事件驱动感知上下文变化（2 秒 `pollOnce()` 退居兜底，稳态零额外轮询 CPU）；随后以一次性精确防抖计时器过滤 `< 0.65s` 瞬时路过与加载中间态（缓存回切过滤 `< 0.45s` 防闪烁），并跳过 DayHelm 自身、辅助浮层、空白新标签页、浏览器加载中 `无标题` / `Untitled` 页面以及无 URL/`chrome://` 的 `账号和同步` 过场弹窗，按细粒度 `semanticContextKey`（浏览器保留**完整子域名主机名**——仅剥离 `www.` 并在非默认端口时保留端口如 `127.0.0.1:8787`，避免 `registrableDomain` 将 `task.lban2049.xyz` 与 `maus-bot.lban2049.xyz` 合并——并拼接**规范化清洗后的窗口标题**，剥离末尾 ` - Google Chrome - <Profile名>` / ` - Google Chrome` / Edge / Arc / Safari 等浏览器与 Profile 后缀以及 `- 内存用量高 - \d+(?:\.\d+)?\s*[KMGT]?B` / `High memory usage` 等动态内存提示，确保不同 Profile 与内存提示抖动共享同一缓存键，同时严格隔离同主域不同子站以及同域不同频道/看板/发帖页）缓存 5 分钟（`contextCacheTTLSeconds = 300s`）。
+  1. 通过 `NSWorkspace.didActivateApplicationNotification`（跨应用）与前台单 PID `AXWindowChangeObserver`（同应用切窗/浏览器切 Tab，`60ms` 标题合并防抖）在 `< 80ms` 内事件驱动感知上下文变化（2 秒 `pollOnce()` 退居兜底，稳态零额外轮询 CPU）；随后以一次性精确防抖计时器过滤 `< 0.65s` 瞬时路过与加载中间态（缓存回切过滤 `< 0.45s` 防闪烁），并跳过 DayHelm 自身、辅助浮层、空白新标签页、浏览器加载中 `无标题` / `Untitled` 页面以及无 URL/`chrome://` 的 `账号和同步` 过场弹窗，按细粒度 `semanticContextKey`（浏览器保留**完整子域名主机名**——仅剥离 `www.` 并在非默认端口时保留端口如 `127.0.0.1:8787`，避免 `registrableDomain` 将 `tasks.example.com` 与 `bot.example.com` 合并——并拼接**规范化清洗后的窗口标题**，剥离末尾 ` - Google Chrome - <Profile名>` / ` - Google Chrome` / Edge / Arc / Safari 等浏览器与 Profile 后缀以及 `- 内存用量高 - \d+(?:\.\d+)?\s*[KMGT]?B` / `High memory usage` 等动态内存提示，确保不同 Profile 与内存提示抖动共享同一缓存键，同时严格隔离同主域不同子站以及同域不同频道/看板/发帖页）缓存 5 分钟（`contextCacheTTLSeconds = 300s`）。
   2. **短标题/自建 Web 工作台 OCR 触发与防双发等待窗口**：除弱标题、日期标题、多用途关键词（Discord/Hermes/Vikunja 等）与本地/Tailnet 地址外，`SemanticPayloadSanitizer.shouldAttachOCR` 进一步覆盖「清洗浏览器后缀后标题较短（按 CJK=2 / ASCII=1 权重 `≤ 12`）或通用、或无明确路径语义的自定义域名/子域名 Web 工作台」（如 `MausBot` / `Memo Inbox` / `入站`，且排除知名内容/开发/电商站点），同时保持清晰单用途长标题页（如 `商品上货-抖店妙手` + `/move`）跳过 OCR。命中 `shouldAttachOCR` 且无 180s 内同窗口 OCR、且具备屏录与 Vision OCR 条件时，在 `0.35s` 后触发受 `3s` 冷却保护的按需截屏 OCR，并将首次 Jev 调用的等待上限由 `minDwellBeforeClassifySeconds`（`0.65s`）短时延后至 `onDemandOCRWaitSeconds`（`1.4s`）：若 OCR 在窗口内落地（且停留 `>= 0.65s`）则立即收敛为**单次带 OCR 请求**并取消超时计时器，消除 `noOCR → OCR` 连续双发；若超过 `1.4s` 超时或无有效 OCR，则降级发 `noOCR` 请求，绝不阻塞分类。
   3. `SemanticPayloadSanitizer` 对外发上下文执行锁屏阻断、`PrivacyRedactor` 脱敏阻断、URL 敏感参数剥离、凭据掩码与**浏览器窗口标题后缀规范化**（同步应用于当前窗口与最近 3 条历史窗口，保留真实页面标题、剥离浏览器/Profile 名与动态内存后缀），并对命中的目标窗口附带同窗口标题匹配且通过 `stripTopChromeNoise` 清洗后的 OCR 正文摘要（≤ 600 字符）：`stripTopChromeNoise` 除支持剥离 `www.` 后的地址栏锚点（`urlHost` 命中时从 2 行起即可锚定）剥离 Chrome 标签栏/地址栏外，还对前导行执行容错去噪——过滤带 OCR 错字的 macOS 顶部中英文菜单栏（如 `燴辑`、`历史记承`、`FeEdit ViewWindow`）、DayHelm 自身菜单栏模式与时长胶囊（如 `开发构建 32m`、`沟通杂务 18m`）以及未含地址栏的浏览器后台标签栏行，只附带最近 3 条原始客观窗口历史（不回传模型历史标签）。
   4. `JevActivityClient`（`DayHelmCapture`）通过单次 `POST /v1/systemone` 并行返回 `activity_mode`、可选 `focus_project` 与 `same_task`。其两层分类口径明确界定：`break` 仅限娱乐视频、社交媒体主页信息流（如 `/home`）、闲聊或纯生活抢券水群，云服务/AI 会员订阅与学生/开发者认证（如 SheerID、Google One、学信网、账单绑定）归 `comms_admin`（查阅攻略归 `research`）；开源/自建项目 Discord 频道（如 `#general | OpenMausBot`）结合上下文归 `research`/`build`；IDE/AI 编程工具中明确指向个人知识库或内容稿件创作/审阅（如 `obsidian`、`Podcast Draft`）归 `create`；进程名为 `Electron` 的未打包本地调试窗口（不论界面标题是否含运营/抖店等业务词或是否刚从浏览器切入）一律优先归 `build`。
@@ -180,16 +180,19 @@ public enum FocusSessionState: Sendable, Equatable, Codable {
 
 摒弃传统番茄钟的大留白和本地截图工具的笨重窗口，采用类似 **Linear / Raycast / iStat Menus** 的高信息密度、等宽数字对齐、语义化色彩设计。
 
-### 1. 视觉 Token（Design System）
+### 1. 视觉 Token 与共享组件（`DayHelmTheme.swift` & `DaySpectrumRibbonView.swift`）
 
 - **字体与数字排版**：
   - 界面文本：系统原生 `SF Pro Text`
-  - 所有计时、配额比值、窗口路径、统计数字：**强制使用等宽数字 `.system(..., design: .monospaced)` 或 `.monospacedDigit()`**，确保秒表跳动与进度对齐时零抖动。
-- **四色语义体系**：
-  - **推进蓝 (`Primary Blue`)**：当前专注进行中、保底配额正常累积。
-  - **达标绿 (`Success Emerald`)**：今日保底目标（Target）已达成、采集状态健康。
-  - **封顶琥珀 (`Warning Amber`)**：触达今日时间上限（Cap，如日常运营满 30m），需要立即收尾换挡。
-  - **斜纹警示红 (`Destructive Hatch`)**：高频碎片化乱切时段。
+  - 所有计时、配额比值、窗口路径、统计数字：**强制使用等宽数字 `.system(..., design: .monospaced)` 或 `.monospacedDigit()`**，秒表跳动配合 `.contentTransition(.numericText())`，确保零抖动。
+- **自适应明暗表面与高对比度语义体系**：
+  - 卡片底面与边框采用基于 `NSColor.controlBackgroundColor` 与语义透明度调校的自适应表面 Token（`TelemetrySectionCard` / `TelemetryProgressBar`），确保在 macOS 浅色模式与深色模式下均有清晰的卡片层级与细边框边界；
+  - 全部可交互卡片、按钮与标签使用统一悬停/按压态反馈（`TelemetryHoverStyle`），消除原生 `.plain` 按钮零反馈感；
+  - **推进蓝 (`Primary Blue` `#3B82F6`)**：当前专注进行中、保底配额正常累积；
+  - **达标绿 (`Success Emerald` `#10B981`)**：今日保底目标（Target）已达成、采集状态健康；
+  - **封顶琥珀 (`Warning Amber` `#F59E0B`)**：触达今日时间上限（Cap，如日常运营满 30m），需要立即收尾换挡（主操作按钮文字采用深墨色 `#0F172A` 保证 WCAG 高对比度）；
+  - **斜纹警示红 (`Destructive Hatch` `#EF4444`)**：高频碎片化乱切时段。
+- **共享时间光谱画布（`SpectrumRibbonCanvas`）**：Popover（`22pt`）与「每日统计」（`28pt`）复用同一 `Canvas` 渲染内核与连续悬停命中算法（按总宽度归一化分配最小可见宽度，防止分段过多时右缘裁切），支持鼠标悬停分段实时高亮与时间区间查看。
 
 ### 2. 三个核心界面载体（无笨重主窗口）
 
@@ -214,42 +217,42 @@ public enum FocusSessionState: Sendable, Equatable, Codable {
   - **仅图标模式（`iconOnly`）**：始终仅显示日舵图标，通过悬停提示或点击 Popover 查看详情。
 
 #### 载体 B：菜单栏下拉高密度仪表盘（Popover，固定宽 `330pt`，一屏免滚动）
-由 `MenuBarPopoverHostView` 托管，闭合时彻底从 SwiftUI `AttributeGraph` 卸载，后台运行态同步门控非可见 `@Published` UI 计算与 `refreshRecorderCountsAsync()`，打开时立即全量刷新。由上至下分为 5 个紧凑模块（内边距 `14pt`，模块间距 `11pt`）：
-1. **顶部品牌与采集状态栏 + 引擎状态微条**：左侧自定义日舵矢量徽标 + `DayHelm` 标识，右侧实时状态胶囊；下方紧凑展示 **「采集与 OCR 引擎」** 状态条（`AX 标题` 状态、`屏幕 OCR (X 帧)` 开关/授权按钮、`Agent API :24001` 端口指示）。
+由 `MenuBarPopoverHostView` 托管，闭合时彻底从 SwiftUI `AttributeGraph` 卸载，后台运行态同步门控非可见 `@Published` UI 计算与 `refreshRecorderCountsAsync()`，打开时立即全量刷新。由上至下分为 5 个紧凑模块（内边距 `14pt`，模块间距 `10pt`）：
+1. **顶部品牌栏 + 引擎状态微条**：左侧自定义日舵矢量徽标 + `DayHelm` 标识（演示模式下带 `DEMO` 徽标），右侧展示今日已投总时长微胶囊与快捷 `统计` 图标入口；下方紧凑展示 **「采集与 OCR 引擎」** 状态条（`AX` 状态、`屏幕 OCR (X 帧)` 开关/授权、`API :24001` 端口与可选 `Jev` 状态），所有状态芯片严格适配 `330pt` 单行不溢出。
 2. **当前专注控制盒（Active Focus Box）**：
    - 右上角大号等宽计时器（如 `26:40`），左侧显示当前专注事项名称。
    - 单行等宽小字实时回显当前捕获到的窗口标题/URL（如 `当前窗口: 抖店后台 - 商品主图 (Chrome)`），让用户直观看到采集器在工作。
-   - **任务一键切换胶囊行（Quick Switcher Pills）**：动态展示当前已配置的全部事项及 `⏸ 杂事/休息`，单击即切，零输入成本。
+   - **任务一键切换胶囊行（Quick Switcher Pills）**：优先读取 `TaskBudget.shortName` 动态展示当前已配置的全部事项及 SF Symbol 图标版 `杂事/休息` 按钮，单击即切，零输入成本；底部一句话断点备注框在输入非空且当前有专注事项时展示即时保存按钮（并支持回车提交）。
 3. **今日事项配额进度条（Quota Budget List，精简展示与一键切换）**：
    - 保持悬浮窗精简免滚动，仅展示今日已投总时长与达标汇总，以及每个事项的实时配额进度。
-   - 每个事项一行：左侧圆点 + 事项名 + `专注中` 状态徽标，右侧状态微标签（`保底差 38m` / `已达上限` / `✓ 已达标`）+ 等宽进度 `52/90m`，下方 `6pt` 细圆角进度条与百分比；整行单击即可切换当前专注事项。
+   - 每个事项一行：左侧圆点 + 事项名 + `专注中` 状态徽标，右侧状态微标签（`保底差 38m` / `已达上限` / `✓ 已达标`）+ 等宽进度 `52/90m`，下方 `6pt` 细圆角进度条与百分比（含悬停态高亮）；整行单击即可切换当前专注事项。
    - 事项的新增、编辑、排序、删除以及关键词 / 关联应用 / 域名规则全部移至独立设置窗口的「事项与配额」分区。
 4. **今日时间光谱条（Day Spectrum Ribbon）**：
-   - 一条 `22pt` 高的横向彩色分段条（基于单 SwiftUI `Canvas` 绘制，从今日开始工作到当前时刻），直观展示各事项分布与斜纹碎片化段。
+   - 一条 `22pt` 高的横向彩色分段条（基于共享 `SpectrumRibbonCanvas` 绘制，从今日开始工作到当前时刻），直观展示各事项分布与斜纹碎片化段，并支持鼠标悬停任意分段在标题栏实时预览对应事项与起止时间。
 5. **底部三格遥测微指标（Telemetry Footer）** + **精简操作底栏**：
-   - 三等分小格：`今日最长连续块 (34m)` ｜ `近期切换热度 (19/h)` ｜ `≥12m 有效块 (3个)`。
+   - 三等分小格：`今日最长连续块 (34m)` ｜ `近期切换热度 (19/h)` ｜ `≥12m 有效块 (3个)`（均附详细口径悬停说明）。
    - 底栏保留高频轻操作：`提醒测试`、`设置`、`统计`（直达「每日统计」Tab）、`历史会话`、配置目录快捷图标、`退出`。
 
 #### 载体 C：右上角非抢占式监督浮窗（Non-activating HUD Toast，宽 `350pt`）
-- **实现方式**：使用 `NSPanel`，设置 `styleMask: [.nonactivatingPanel, .borderless]`，`level: .floating`，`collectionBehavior: [.canJoinAllSpaces, .fullScreenAuxiliary]`。
+- **实现方式**：使用 `NSPanel`，设置 `styleMask: [.nonactivatingPanel, .borderless]`，`level: .floating`，`collectionBehavior: [.canJoinAllSpaces, .fullScreenAuxiliary]`，展示与隐藏时执行平滑淡入淡出与轻滑入动效（不阻塞主线程，不抢夺键盘焦点）。
 - **核心体验保证**：**绝不抢占当前键盘焦点（Key Window）**——当你正在终端或浏览器打字时，它从屏幕右上角温和滑出，不会吞掉你的任何按键，也不搞 15 秒倒计时锁死。
 - **卡片结构**：
-  - 左侧 `4pt` 语义色竖条（琥珀色=配额封顶，蓝色=跑偏提醒）。
-  - 顶部一句话结论（如 `⏰ 【电商日常运营】已达到今日 30m 上限`）。
+  - 左侧 `4pt` 语义色竖条（琥珀色=配额封顶，达标绿=目标达成，蓝色=跑偏/乱切提醒）。
+  - 顶部带语义图标的徽标与一句话结论（如 `【电商日常运营】已达到今日 30m 上限`）。
   - 中部一行客观数据说明（如 `今天「电商做深」还差 38 分钟达标，建议现在换挡`）。
-  - 底部 2–3 个快捷动作按钮（如 `[ 切到「电商做深」 ]`、`[ +15m 收尾 ]`、`[ 转入休息 ]`）。
+  - 底部 2–3 个快捷动作按钮（如 `[ 切到「电商做深」 ]`、`[ +15m 收尾 ]`、`[ 转入休息 ]`），单行防折行，主按钮采用高对比度配色（琥珀背景配深墨文字）。
 - **高频乱切文案规范**：标题写明观测窗口、切换次数与活动类别数（如 `近 10m 跨了 5 类活动（10 次切换）`）；正文用用户可理解的标签解释识别到了哪些活动类型（Jev 模式名或项目名，不展示窗口标题 / URL），并给出二选一动作：同一事项的多应用配合可忽略，否则先固定一个活动约 10 分钟再处理其他分支。10 分钟与检测窗口一致，且明显高于本机 session 中位时长 4.1 分钟，足以打破本次报警条件。
 
 #### 载体 D：独立设置与活动记录窗口（`ActivityRecorderWindow`）
-- **定位与触发**：从菜单栏 Popover 顶栏设置图标或底部 `设置` / `历史会话`（或引擎状态条）打开，并在打开时自动收起菜单栏 Popover；打开独立窗口期间自动将应用激活策略切为 `.regular`（在底部 Dock 与 `Cmd+Tab` 展示应用图标，点击 Dock 图标可一键唤回），窗口关闭后恢复 `.accessory` 静默菜单栏模式。集中承载所有低频/复杂配置，避免破坏 `330pt` 菜单栏面板一屏免滚动体验；遵循 Precision Telemetry 卡片网格与 `.monospacedDigit()` 规范。
-- **一体化工具栏导航（Unified Toolbar）**：窗口采用标准非重叠标题栏（不使用 `.fullSizeContentView` 透明穿透，确保内容区向上滚动严格裁切在工具栏下方、绝不与导航栏重叠）+ `titleVisibility = .hidden` + `.unified` 工具栏，红黄绿窗口控制钮右侧依次排列会话侧栏折叠按钮（仅「历史会话」显示）、DayHelm Logo 与名称、平级导航项（`事项与配额` ｜ `每日统计` ｜ `Jev 识别` ｜ `活动采集` ｜ `隐私与存储` ｜ `历史会话`；其中 `isSettingsSection` 排除 `每日统计` 与 `历史会话`，确保菜单栏「设置」入口始终落入设置分区），右侧展示采集状态胶囊与刷新按钮：
-  - **「事项与配额」**：专注管理今日可选焦点项目、菜单栏显示密度与开机自启动——包含菜单栏显示密度分段切换、开机自启动开关（显示生效状态、启动目标路径、一键跳转「系统登录项」与异常回滚提示，详见 [ADR 014](decisions/014-launch-at-login.md)）、事项新增/编辑弹窗（名称、短名、一句话说明、6 色语义色点、保底目标与封顶上限滑块/直输联动控件、折叠式高级离线匹配规则）、上下排序、删除确认，修改立即生效并同步至悬浮窗；不配置项目时亦可完全依赖 Jev Layer-1 活动大类运行。
+- **定位与触发**：从菜单栏 Popover 底部 `设置` / `统计` / `历史会话`（或引擎状态条）打开，并在打开时自动收起菜单栏 Popover；打开独立窗口期间自动将应用激活策略切为 `.regular`（在底部 Dock 与 `Cmd+Tab` 展示应用图标，点击 Dock 图标可一键唤回），窗口关闭后恢复 `.accessory` 静默菜单栏模式。最小窗口尺寸 `880×640`，集中承载所有低频/复杂配置，避免破坏 `330pt` 菜单栏面板一屏免滚动体验；遵循 Precision Telemetry 卡片网格与 `.monospacedDigit()` 规范。
+- **一体化工具栏导航（Unified Toolbar）与快捷键**：窗口采用标准非重叠标题栏（不使用 `.fullSizeContentView` 透明穿透，确保内容区向上滚动严格裁切在工具栏下方、绝不与导航栏重叠）+ `titleVisibility = .hidden` + `.unified` 工具栏，支持 `Cmd+1`–`Cmd+6` 快速切换 6 个平级导航项与 `Cmd+R` 刷新数据。红黄绿窗口控制钮右侧依次排列会话侧栏折叠按钮（仅「历史会话」显示）、DayHelm Logo 与名称、平级导航项（`事项与配额` ｜ `每日统计` ｜ `Jev 识别` ｜ `活动采集` ｜ `隐私与存储` ｜ `历史会话`；其中 `isSettingsSection` 排除 `每日统计` 与 `历史会话`，确保菜单栏「设置」入口始终落入设置分区），右侧展示采集状态胶囊与刷新按钮：
+  - **「事项与配额」**：专注管理今日可选焦点项目、菜单栏显示密度与开机自启动——包含菜单栏显示密度分段切换、开机自启动开关（显示生效状态、启动目标路径、一键跳转「系统登录项」与异常回滚提示，详见 [ADR 014](decisions/014-launch-at-login.md)）、事项新增/编辑弹窗（名称、短名、一句话说明、6 色语义色点、保底目标与封顶上限滑块/直输联动控件、折叠式高级离线匹配规则，支持 `Esc` 关闭）、上下排序、删除确认，修改立即生效并同步至悬浮窗；不配置项目时亦可完全依赖 Jev Layer-1 活动大类运行。
   - **「每日统计」**（`DailyStatsView`）：按天预计算历史统计看板与本地 Agent 深度分析提示词生成器（**仅查看前一天及更早历史日期，不在主线程或切换 Tab 时实时计算当天**）：
     1. **后台预计算与异步非阻塞加载**：App 启动与每日跨天切换（`rollover`）时，在后台 `.utility` 串行队列通过 `DailyStatsMaterializer` 自动扫描缺失（或 `schemaVersion` 过期）的 `< today` 历史日期并原子落盘至 `stats/YYYY-MM-DD.json`；切换 Tab 或切换日期时仅异步读取已持久化报表（若该天仍在后台生成则展示非阻塞加载占位并在完成后自动刷新），默认定位到最近一个有数据的历史日期（通常为昨天），无历史数据时展示清晰空状态提示；支持异步后台触发单日重算。
     2. **顶部日期切换与主操作栏（防换行单行设计）**：左侧紧凑切换组（`<` 图标钮 + 日期下拉菜单 + `>` 图标钮 + `最新` 胶囊 + 异步重算刷新图标，按钮统一 `.lineLimit(1)` 与 `.fixedSize(horizontal: true, vertical: false)`），中部展示起止活跃时段与跨度（或加载状态胶囊），右侧主操作按钮「复制 Agent 提示词」，在 720–900pt 窄宽下均保持单行不折行。
     3. **4 格等宽等高核心遥测卡（带近 7 日均值微对比 `baseline7d`）**：严格 4 等宽等高且标题/主数值/对比胶囊/副指标基线对齐：总活跃时长（含起止跨度）、**持续专注占比**（`≥3m` 连续工作块占比 + `pp vs 7d` 百分点微对比，副行展示时长加权 `典型连续块 X.Xm` / `最长 Ym` / `≥12m 有效块 Z 个`，悬停 `.help` 解释口径）、有效跨任务切换数/每小时切换热度与高频乱切累计时长/段数、键鼠输入密度（`clickCount`/`keypressCount`/`inputEventsPerMinute`）与会话/会议/快照/OCR 计数。
     4. **放大版日时间光谱条** + **等高对齐双栏布局**：全页卡片统一内边距（`14pt`）、圆角（`10pt`）与标准标题栏（图标 + 标题 + 右侧图例/切换开关）；「时间分配双卡」（事项配额与 6 大活动大类 ｜ Top 应用与 Top 浏览器站点）与「行为习惯双卡」（5 档连续停留时长分布 ｜ 高频切换路径 Top 8）采用等高双栏行，左右卡片顶底边严格齐平，列表内所有数字列（段数/次数、时长、占比、均停秒数）固定宽右对齐 `.monospacedDigit()`。
-    5. **24 小时分时节律图**（单小时活跃分钟/有效切换/乱切分布，支持悬停查看单小时详情）与 **本地 Agent 深度分析提示词卡片**（等宽等高双预设按钮「每日复盘与习惯诊断」「工作产出与日报草稿」、展开只读预览与一键复制，内嵌动态本地路径、`dayhelm` CLI 命令、`sqlite3 -readonly` 示例、轻量统计骨架及只读/隐私脱敏护栏）。
+    5. **24 小时分时节律图**（单小时活跃分钟/有效切换/乱切无缝堆叠柱，带峰值参考刻度线与悬停查看单小时详情）与 **本地 Agent 深度分析提示词卡片**（等宽等高双预设按钮「每日复盘与习惯诊断」「工作产出与日报草稿」、展开只读预览与一键复制，内嵌动态本地路径、`dayhelm` CLI 命令、`sqlite3 -readonly` 示例、轻量统计骨架及只读/隐私脱敏护栏）。
   - **「Jev 识别」**：独立承载所有 Jev System One 智能自动识别配置与判断历史：
     1. **智能自动识别配置卡片**：开关、API Key 状态/录入/连通性测试、发送脱敏本机 OCR 摘要开关（弱标题门控）。未配置 API Key 且已开启时，标题栏该 Tab 显示琥珀色提醒圆点，菜单栏悬浮窗横幅亦直达此页。
     2. **Jev 判断记录卡片**：今日调用统计摘要（总次数、自动切换次数、平均耗时、累计输入 Token）、按状态过滤（全部/已切换/待确认或忽略/异常）、清空按钮与完整记录列表（每条展示时间、决策结果、`[活动大类]`、`→ 焦点项目`、置信度/同任务概率/分心概率、耗时与输入 Token、脱敏后窗口上下文与 OCR 预览）。
@@ -258,11 +261,11 @@ public enum FocusSessionState: Sendable, Equatable, Codable {
     2. **macOS 权限卡片**：屏幕录制、辅助功能（AX 标题与全局键鼠监听）实时状态检测、刷新与一键授权/跳转。
     3. **采集参数网格（2 列）**：快照防抖（`appFocusDebounceMs`）、心跳间隔（`heartbeatIntervalMs`）、空闲关闭阈值（`recorderIdleThresholdMs`）、输入停顿（`typingPauseQuietMs`）、画面变化轮询（`visualCheckIntervalMs`，`0` 关闭）与 JPEG 质量（`jpegQuality`，`1–100`）。
     4. **OCR 与输入卡片**：屏幕快照总开关（`deepRecordingEnabled`）、Vision OCR 开关（`visionOCREnabled`）、全局键鼠计数开关（`inputMonitoringEnabled`）、OCR 语言列表（`ocrLanguages`）与采样步长（`ocrEveryN`）。
-    5. **最近会话快速预览**：展示近期数条会话，点击直接跳转至「历史会话」视图并定位详情。
+    5. **最近会话快速预览**：展示近期数条会话，点击直接跳转至「历史会话」视图并定位详情。底栏「恢复默认」提供二次确认弹窗防误触。
   - **「隐私与存储」**：
     1. **敏感应用（永不采集）卡片**：多行 Bundle ID 编辑器（`sensitiveBundleIds`），实时同步至 `PrivacyRedactor` 与 `AXWindowInspector`。
     2. **存储配额卡片**：最大存储（MB）、快照保留天数、数据目录展示及 Finder 打开入口。
-  - **「历史会话」**：支持通过标题栏折叠按钮显隐左侧可搜索会话列表（含任务标签颜色、相对时间、时长/活跃徽标、快照与事件计数），右侧详情检视器（应用列表、实体标签、输入密度、事件时间线、快照缩略图与 OCR 文本）。
+  - **「历史会话」**：支持通过标题栏折叠按钮显隐左侧可搜索会话列表（`150ms` 输入防抖、任务标签颜色、`会议` 徽标、相对时间、时长/活跃徽标、快照与事件计数），右侧详情检视器（应用列表、实体标签、输入密度、带可读标签的事件时间线、快照缩略图与 OCR 文本，快照大图弹窗支持 `Esc` 关闭与一键复制 OCR 文本）。
 
 ---
 

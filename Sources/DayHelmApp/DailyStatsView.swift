@@ -365,7 +365,7 @@ struct DailyStatsView: View {
         subtitle: String,
         helpText: String
     ) -> some View {
-        StatsSectionCard(fillHeight: true) {
+        TelemetrySectionCard(fillHeight: true) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 5) {
                     Image(systemName: icon)
@@ -422,9 +422,8 @@ struct DailyStatsView: View {
 
     private func spectrumSectionCard(report: DailyStatsReport) -> some View {
         let segments = report.spectrumSegments
-        let totalMins = max(1.0, segments.reduce(0.0) { $0 + max(0.0, $1.durationMinutes) })
 
-        return StatsSectionCard {
+        return TelemetrySectionCard {
             VStack(alignment: .leading, spacing: 9) {
                 statsCardHeader(
                     icon: "waveform.path",
@@ -462,83 +461,17 @@ struct DailyStatsView: View {
                                 .lineLimit(1)
                         )
                 } else {
-                    GeometryReader { geo in
-                        let width = max(1.0, geo.size.width)
-                        Canvas { context, size in
-                            let totalWidth = max(1.0, size.width)
-                            let gap: CGFloat = 1.0
-                            var x: CGFloat = 0.0
-
-                            for segment in segments {
-                                let fraction = max(0.0, segment.durationMinutes) / totalMins
-                                let segWidth = max(2.0, totalWidth * fraction - gap)
-                                let rect = CGRect(x: x, y: 0, width: segWidth, height: size.height)
-
-                                switch segment.kind {
-                                case .task(_, _, let colorHex):
-                                    context.fill(Path(rect), with: .color(Color(hex: colorHex)))
-                                case .activityMode(let rawValue):
-                                    let hex = ActivityMode(rawValue: rawValue)?.colorHex ?? "#64748B"
-                                    context.fill(Path(rect), with: .color(Color(hex: hex)))
-                                case .thrashing:
-                                    context.fill(Path(rect), with: .color(DayHelmColors.destructiveRed.opacity(0.28)))
-                                    context.drawLayer { layerCtx in
-                                        layerCtx.clip(to: Path(rect))
-                                        var hatch = Path()
-                                        var hx = rect.minX - rect.height
-                                        while hx < rect.maxX + rect.height {
-                                            hatch.move(to: CGPoint(x: hx, y: rect.maxY))
-                                            hatch.addLine(to: CGPoint(x: hx + rect.height, y: rect.minY))
-                                            hx += 6.0
-                                        }
-                                        layerCtx.stroke(hatch, with: .color(DayHelmColors.destructiveRed.opacity(0.88)), lineWidth: 1.5)
-                                    }
-                                case .idle:
-                                    context.fill(Path(rect), with: .color(Color.secondary.opacity(0.22)))
-                                case .unassigned:
-                                    context.fill(Path(rect), with: .color(Color.secondary.opacity(0.45)))
-                                }
-
-                                if hoveredSegmentId == segment.id {
-                                    context.stroke(Path(rect.insetBy(dx: 0.5, dy: 0.5)), with: .color(.white.opacity(0.9)), lineWidth: 1.5)
-                                }
-                                x += segWidth + gap
-                            }
-                        }
-                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
-                        )
-                        .onContinuousHover { phase in
-                            switch phase {
-                            case .active(let location):
-                                hoveredSegmentId = segmentId(atX: location.x, totalWidth: width, segments: segments, totalMinutes: totalMins)
-                            case .ended:
-                                hoveredSegmentId = nil
-                            }
-                        }
-                    }
-                    .frame(height: 28)
+                    SpectrumRibbonCanvas(
+                        segments: segments,
+                        height: 28,
+                        cornerRadius: 6,
+                        hoveredSegmentId: $hoveredSegmentId
+                    )
 
                     spectrumLegendRow(segments: segments)
                 }
             }
         }
-    }
-
-    private func segmentId(atX targetX: CGFloat, totalWidth: CGFloat, segments: [SpectrumSegment], totalMinutes: Double) -> String? {
-        let gap: CGFloat = 1.0
-        var x: CGFloat = 0.0
-        for seg in segments {
-            let fraction = max(0.0, seg.durationMinutes) / totalMinutes
-            let segWidth = max(2.0, totalWidth * fraction - gap)
-            if targetX >= x && targetX <= x + segWidth + gap {
-                return seg.id
-            }
-            x += segWidth + gap
-        }
-        return nil
     }
 
     private func spectrumLegendRow(segments: [SpectrumSegment]) -> some View {
@@ -608,7 +541,7 @@ struct DailyStatsView: View {
     private func allocationDualCards(report: DailyStatsReport) -> some View {
         HStack(alignment: .top, spacing: 12) {
             // Left: Task Budgets + 6 Activity Modes
-            StatsSectionCard(fillHeight: true) {
+            TelemetrySectionCard(fillHeight: true) {
                 VStack(alignment: .leading, spacing: 10) {
                     statsCardHeader(
                         icon: "chart.pie.fill",
@@ -668,7 +601,7 @@ struct DailyStatsView: View {
             }
 
             // Right: Top Apps / Top Sites
-            StatsSectionCard(fillHeight: true) {
+            TelemetrySectionCard(fillHeight: true) {
                 VStack(alignment: .leading, spacing: 10) {
                     statsCardHeader(
                         icon: rankingTab == .apps ? "macwindow" : "globe",
@@ -750,11 +683,14 @@ struct DailyStatsView: View {
     private func budgetProgressRow(budget: BudgetSnapshot) -> some View {
         let denom = Double(budget.capMinutes ?? budget.targetMinutes ?? 60)
         let ratio = denom > 0 ? min(1.0, max(0.0, budget.focusedMinutes / denom)) : 0
+        let taskColor = coordinator.taskProgressList
+            .first(where: { $0.budget.taskId == budget.taskId })
+            .map { Color(hex: $0.budget.colorHex) } ?? DayHelmColors.primaryBlue
         let barColor: Color = {
             switch budget.status {
             case .capReached, .approachingCap: return DayHelmColors.warningAmber
             case .targetMet: return DayHelmColors.successEmerald
-            case .underTarget, .noBudget: return DayHelmColors.primaryBlue
+            case .underTarget, .noBudget: return taskColor
             }
         }()
         let statusTag: String = {
@@ -792,16 +728,15 @@ struct DailyStatsView: View {
                     .lineLimit(1)
                     .frame(width: 48, alignment: .trailing)
             }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 2.5)
-                        .fill(Color.primary.opacity(0.08))
-                    RoundedRectangle(cornerRadius: 2.5)
-                        .fill(barColor)
-                        .frame(width: max(budget.focusedMinutes > 0 ? 3 : 0, geo.size.width * ratio))
-                }
-            }
-            .frame(height: 5)
+            TelemetryProgressBar(
+                ratio: ratio,
+                color: barColor,
+                trackColor: Color.primary.opacity(0.08),
+                height: 5,
+                cornerRadius: 2.5,
+                minWidthWhenPositive: 3,
+                isPositive: budget.focusedMinutes > 0
+            )
         }
     }
 
@@ -843,16 +778,15 @@ struct DailyStatsView: View {
                     .lineLimit(1)
                     .frame(width: 32, alignment: .trailing)
             }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 2.5)
-                        .fill(Color.primary.opacity(0.07))
-                    RoundedRectangle(cornerRadius: 2.5)
-                        .fill(color.opacity(0.85))
-                        .frame(width: max(minutes > 0.05 ? 3 : 0, geo.size.width * min(1.0, max(0.0, share))))
-                }
-            }
-            .frame(height: 4.5)
+            TelemetryProgressBar(
+                ratio: share,
+                color: color.opacity(0.85),
+                trackColor: Color.primary.opacity(0.07),
+                height: 4.5,
+                cornerRadius: 2.25,
+                minWidthWhenPositive: 3,
+                isPositive: minutes > 0.05
+            )
         }
     }
 
@@ -862,7 +796,7 @@ struct DailyStatsView: View {
         let maxHourMins = max(15.0, report.hourlyRhythm.map(\.activeMinutes).max() ?? 15.0)
         let activeBucket = hoveredHour.flatMap { h in report.hourlyRhythm.first(where: { $0.hour == h }) }
 
-        return StatsSectionCard {
+        return TelemetrySectionCard {
             VStack(alignment: .leading, spacing: 10) {
                 statsCardHeader(
                     icon: "chart.bar.fill",
@@ -889,50 +823,75 @@ struct DailyStatsView: View {
                     }
                 }
 
-                HStack(alignment: .bottom, spacing: 4) {
-                    ForEach(report.hourlyRhythm) { bucket in
-                        let isHovered = hoveredHour == bucket.hour
-                        let activeRatio = min(1.0, max(0.0, bucket.activeMinutes / maxHourMins))
-                        let thrashRatio = min(activeRatio, max(0.0, bucket.thrashingMinutes / maxHourMins))
-                        let normalRatio = max(0.0, activeRatio - thrashRatio)
+                ZStack(alignment: .topLeading) {
+                    VStack(spacing: 0) {
+                        Divider().opacity(0.35)
+                        Spacer()
+                        Divider().opacity(0.25)
+                        Spacer()
+                        Divider().opacity(0.45)
+                    }
+                    .frame(height: 82)
 
-                        VStack(spacing: 4) {
-                            ZStack(alignment: .bottom) {
-                                RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                                    .fill(isHovered ? Color.primary.opacity(0.09) : Color.primary.opacity(0.035))
-                                    .frame(height: 82)
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Text("\(Int(maxHourMins.rounded()))m")
+                        Spacer()
+                        Text("\(Int((maxHourMins / 2.0).rounded()))m")
+                        Spacer()
+                        Text("0m")
+                    }
+                    .font(.system(size: 8.5, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(.tertiary)
+                    .frame(width: 22, height: 82, alignment: .trailing)
 
-                                VStack(spacing: 0) {
-                                    if thrashRatio > 0 {
-                                        RoundedRectangle(cornerRadius: 2, style: .continuous)
-                                            .fill(DayHelmColors.destructiveRed)
-                                            .frame(height: max(2.0, 82.0 * thrashRatio))
+                    HStack(alignment: .bottom, spacing: 4) {
+                        ForEach(report.hourlyRhythm) { bucket in
+                            let isHovered = hoveredHour == bucket.hour
+                            let activeRatio = min(1.0, max(0.0, bucket.activeMinutes / maxHourMins))
+                            let thrashRatio = min(activeRatio, max(0.0, bucket.thrashingMinutes / maxHourMins))
+                            let normalRatio = max(0.0, activeRatio - thrashRatio)
+
+                            VStack(spacing: 4) {
+                                ZStack(alignment: .bottom) {
+                                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                                        .fill(isHovered ? Color.primary.opacity(0.09) : Color.primary.opacity(0.035))
+                                        .frame(height: 82)
+
+                                    VStack(spacing: 0) {
+                                        if thrashRatio > 0 {
+                                            Rectangle()
+                                                .fill(DayHelmColors.destructiveRed)
+                                                .frame(height: max(2.0, 82.0 * thrashRatio))
+                                        }
+                                        if normalRatio > 0 {
+                                            Rectangle()
+                                                .fill(isHovered ? DayHelmColors.primaryBlue : DayHelmColors.primaryBlue.opacity(0.82))
+                                                .frame(height: max(2.0, 82.0 * normalRatio))
+                                        }
                                     }
-                                    if normalRatio > 0 {
-                                        RoundedRectangle(cornerRadius: 2, style: .continuous)
-                                            .fill(isHovered ? DayHelmColors.primaryBlue : DayHelmColors.primaryBlue.opacity(0.82))
-                                            .frame(height: max(2.0, 82.0 * normalRatio))
-                                    }
+                                    .clipShape(RoundedRectangle(cornerRadius: 2.5, style: .continuous))
                                 }
-                            }
 
-                            Text(bucket.hour % 4 == 0 || bucket.hour == 23 ? String(format: "%02d", bucket.hour) : "")
-                                .font(.system(size: 9, design: .monospaced))
-                                .monospacedDigit()
-                                .foregroundStyle(isHovered ? .primary : .tertiary)
-                                .lineLimit(1)
-                                .frame(height: 11)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .contentShape(Rectangle())
-                        .onHover { hovering in
-                            if hovering {
-                                hoveredHour = bucket.hour
-                            } else if hoveredHour == bucket.hour {
-                                hoveredHour = nil
+                                Text(bucket.hour % 4 == 0 || bucket.hour == 23 ? String(format: "%02d", bucket.hour) : "")
+                                    .font(.system(size: 9, design: .monospaced))
+                                    .monospacedDigit()
+                                    .foregroundStyle(isHovered ? .primary : .tertiary)
+                                    .lineLimit(1)
+                                    .frame(height: 11)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .contentShape(Rectangle())
+                            .onHover { hovering in
+                                if hovering {
+                                    hoveredHour = bucket.hour
+                                } else if hoveredHour == bucket.hour {
+                                    hoveredHour = nil
+                                }
                             }
                         }
                     }
+                    .padding(.leading, 26)
                 }
             }
         }
@@ -945,7 +904,7 @@ struct DailyStatsView: View {
 
         return HStack(alignment: .top, spacing: 12) {
             // Left: 5-tier Dwell Distribution
-            StatsSectionCard(fillHeight: true) {
+            TelemetrySectionCard(fillHeight: true) {
                 VStack(alignment: .leading, spacing: 10) {
                     statsCardHeader(
                         icon: "timer",
@@ -985,7 +944,7 @@ struct DailyStatsView: View {
             }
 
             // Right: Top Switch Transitions
-            StatsSectionCard(fillHeight: true) {
+            TelemetrySectionCard(fillHeight: true) {
                 VStack(alignment: .leading, spacing: 10) {
                     statsCardHeader(
                         icon: "arrow.left.arrow.right",
@@ -1064,7 +1023,7 @@ struct DailyStatsView: View {
     private func agentPromptCard(report: DailyStatsReport) -> some View {
         let promptText = coordinator.buildAgentAnalysisPrompt(for: report, preset: promptPreset)
 
-        return StatsSectionCard {
+        return TelemetrySectionCard {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .center, spacing: 10) {
                     VStack(alignment: .leading, spacing: 3) {
@@ -1127,19 +1086,14 @@ struct DailyStatsView: View {
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 8)
-                            .background(
-                                selected ? DayHelmColors.primaryBlue.opacity(0.10) : Color.primary.opacity(0.04),
-                                in: RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .strokeBorder(
-                                        selected ? DayHelmColors.primaryBlue.opacity(0.55) : Color.primary.opacity(0.08),
-                                        lineWidth: 0.75
-                                    )
-                            )
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TelemetryHoverButtonStyle(
+                            cornerRadius: 7,
+                            normalBackground: selected ? DayHelmColors.primaryBlue.opacity(0.10) : DayHelmColors.subtleSurface,
+                            hoverBackground: selected ? DayHelmColors.primaryBlue.opacity(0.15) : DayHelmColors.subtleSurfaceHover,
+                            borderColor: selected ? DayHelmColors.primaryBlue.opacity(0.55) : DayHelmColors.subtleBorder,
+                            hoverBorderColor: selected ? DayHelmColors.primaryBlue.opacity(0.75) : Color.primary.opacity(0.18)
+                        ))
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -1216,7 +1170,7 @@ struct DailyStatsView: View {
     }
 
     private var generatingPlaceholderCard: some View {
-        StatsSectionCard {
+        TelemetrySectionCard {
             VStack(spacing: 10) {
                 ProgressView()
                     .controlSize(.regular)
@@ -1232,7 +1186,7 @@ struct DailyStatsView: View {
     }
 
     private var noHistoryYetCard: some View {
-        StatsSectionCard {
+        TelemetrySectionCard {
             VStack(spacing: 8) {
                 Image(systemName: "calendar.badge.clock")
                     .font(.system(size: 26))
@@ -1251,7 +1205,7 @@ struct DailyStatsView: View {
     }
 
     private func emptyStateCard(date: String) -> some View {
-        StatsSectionCard {
+        TelemetrySectionCard {
             VStack(spacing: 8) {
                 Image(systemName: "chart.bar.doc.horizontal")
                     .font(.system(size: 24))
@@ -1427,21 +1381,5 @@ struct DailyStatsView: View {
         let h = total / 60
         let m = total % 60
         return m == 0 ? "\(h)h" : "\(h)h \(m)m"
-    }
-}
-
-private struct StatsSectionCard<Content: View>: View {
-    var fillHeight: Bool = false
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        content
-            .padding(14)
-            .frame(maxWidth: .infinity, maxHeight: fillHeight ? .infinity : nil, alignment: .topLeading)
-            .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
-            )
     }
 }

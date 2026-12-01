@@ -182,7 +182,7 @@
 | 前台 App | `NSWorkspace.shared.frontmostApplication` | **无** |
 | 全局空闲 | `CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: any)` | **无** |
 | 窗口标题 | `CGWindowListCopyWindowInfo`（实测拿到 44/51 个非空标题，含完整文件路径）**或** AX `AXTitle`/`AXDocument` | Screen Recording **或** Accessibility |
-| **浏览器当前 URL** | AX `AXDocument` 属性直接给出（实测 `https://memo.lban2049.xyz/`） | Accessibility |
+| **浏览器当前 URL** | AX `AXDocument` 属性直接给出（实测 `https://memo.example.com/`） | Accessibility |
 | 全屏遮罩 | `NSWindow` level=`.screenSaver`(1000)，`collectionBehavior=[.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]`，`.borderless` + **手动 `canBecomeKey = true`** | 无 |
 | 菜单栏常驻 | `MenuBarExtra` + `LSUIElement=true` | 无 |
 

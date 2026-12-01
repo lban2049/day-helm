@@ -26,7 +26,7 @@ struct MenuBarPopoverView: View {
     @State private var noteText: String = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 11) {
+        VStack(alignment: .leading, spacing: 10) {
             headerSection
             recorderEngineBar
             activeFocusBox
@@ -42,12 +42,6 @@ struct MenuBarPopoverView: View {
         .padding(14)
         .frame(width: 330)
         .background(Color(nsColor: .windowBackgroundColor))
-        .onAppear {
-            coordinator.setPopoverVisible(true)
-        }
-        .onDisappear {
-            coordinator.setPopoverVisible(false)
-        }
     }
 
     // MARK: - 1. Header
@@ -74,28 +68,28 @@ struct MenuBarPopoverView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Spacer()
+            Spacer(minLength: 4)
 
-            if !coordinator.axTrusted {
-                Button(action: { coordinator.openAccessibilitySettings() }) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 9.5))
-                        Text("AX 待授权")
-                            .font(.system(size: 10, weight: .semibold))
-                    }
-                    .foregroundStyle(DayHelmColors.warningAmber)
+            let activeMins = Int(coordinator.metrics.activeMinutes.rounded())
+            if activeMins > 0 {
+                Text("活跃 \(formattedCompactDuration(minutes: activeMins))")
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
                     .padding(.horizontal, 7)
-                    .padding(.vertical, 4)
-                    .background(DayHelmColors.warningAmber.opacity(0.14), in: Capsule())
-                }
-                .buttonStyle(.plain)
+                    .padding(.vertical, 3)
+                    .background(DayHelmColors.subtleSurface, in: Capsule())
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(DayHelmColors.subtleBorder, lineWidth: 0.5)
+                    )
+                    .help("今日有效活跃总时长（含专注与正常跨应用工作，不含锁屏与空闲）")
             }
         }
     }
 
     private var recorderEngineBar: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             if !coordinator.recorderSettings.activityRecorderEnabled {
                 Button {
                     openRecorderWindow(section: .capture)
@@ -108,13 +102,15 @@ struct MenuBarPopoverView: View {
                             .font(.system(size: 10, weight: .medium))
                             .foregroundStyle(.secondary)
                     }
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 2)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TelemetryHoverButtonStyle(cornerRadius: 4, normalBackground: .clear, borderColor: .clear))
                 .help("活动记录器已暂停，点击打开设置")
             } else {
                 // 1. AX Title Status
                 if coordinator.axTrusted {
-                    HStack(spacing: 4) {
+                    HStack(spacing: 3.5) {
                         Circle()
                             .fill(DayHelmColors.successEmerald)
                             .frame(width: 5.5, height: 5.5)
@@ -123,11 +119,12 @@ struct MenuBarPopoverView: View {
                             .foregroundStyle(.secondary)
                     }
                     .fixedSize(horizontal: true, vertical: false)
+                    .help("辅助功能已授权：实时读取窗口标题与浏览器 URL")
                 } else {
                     Button {
                         coordinator.openAccessibilitySettings()
                     } label: {
-                        HStack(spacing: 4) {
+                        HStack(spacing: 3.5) {
                             Circle()
                                 .fill(DayHelmColors.warningAmber)
                                 .frame(width: 5.5, height: 5.5)
@@ -135,10 +132,12 @@ struct MenuBarPopoverView: View {
                                 .font(.system(size: 10, weight: .semibold))
                                 .foregroundStyle(DayHelmColors.warningAmber)
                         }
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 1.5)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TelemetryHoverButtonStyle(cornerRadius: 4, normalBackground: DayHelmColors.warningAmber.opacity(0.10), hoverBackground: DayHelmColors.warningAmber.opacity(0.18), borderColor: .clear))
                     .fixedSize(horizontal: true, vertical: false)
-                    .help("点击前往辅助功能授权")
+                    .help("点击前往系统设置授权辅助功能")
                 }
 
                 Text("·")
@@ -150,49 +149,55 @@ struct MenuBarPopoverView: View {
                     Button {
                         coordinator.setDeepRecordingEnabled(true)
                     } label: {
-                        HStack(spacing: 4) {
+                        HStack(spacing: 3.5) {
                             Circle()
                                 .fill(Color.secondary.opacity(0.45))
                                 .frame(width: 5.5, height: 5.5)
-                            Text("OCR 已关")
+                            Text("OCR 关")
                                 .font(.system(size: 10, weight: .medium))
                                 .foregroundStyle(.secondary)
                         }
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 1.5)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TelemetryHoverButtonStyle(cornerRadius: 4, normalBackground: .clear, borderColor: .clear))
                     .fixedSize(horizontal: true, vertical: false)
                     .help("点击开启去重屏幕快照与 Vision OCR")
                 } else if coordinator.screenCaptureTrusted {
                     Button {
                         coordinator.setDeepRecordingEnabled(false)
                     } label: {
-                        HStack(spacing: 4) {
+                        HStack(spacing: 3.5) {
                             Circle()
                                 .fill(DayHelmColors.primaryBlue)
                                 .frame(width: 5.5, height: 5.5)
-                            Text("OCR \(coordinator.todayOCRCount) 帧")
+                            Text("OCR \(coordinator.todayOCRCount)")
                                 .font(.system(size: 10, weight: .medium, design: .monospaced))
                                 .monospacedDigit()
                                 .foregroundStyle(.primary)
                         }
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 1.5)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TelemetryHoverButtonStyle(cornerRadius: 4, normalBackground: .clear, borderColor: .clear))
                     .fixedSize(horizontal: true, vertical: false)
                     .help("今日已捕获 \(coordinator.todaySnapshotCount) 张去重快照，\(coordinator.todayOCRCount) 帧 OCR；点击可暂停屏幕快照")
                 } else {
-                    HStack(spacing: 4) {
+                    HStack(spacing: 3) {
                         Button {
                             _ = coordinator.requestScreenCapturePermission()
                         } label: {
                             HStack(spacing: 3) {
                                 Image(systemName: "camera.viewfinder")
                                     .font(.system(size: 9))
-                                Text("授权录屏")
+                                Text("录屏授权")
                                     .font(.system(size: 10, weight: .semibold))
                             }
                             .foregroundStyle(DayHelmColors.warningAmber)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1.5)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TelemetryHoverButtonStyle(cornerRadius: 4, normalBackground: DayHelmColors.warningAmber.opacity(0.10), hoverBackground: DayHelmColors.warningAmber.opacity(0.18), borderColor: .clear))
                         .fixedSize(horizontal: true, vertical: false)
                         .help("点击申请 Screen Recording 权限以启用去重快照与 Apple Vision OCR")
 
@@ -202,8 +207,9 @@ struct MenuBarPopoverView: View {
                             Image(systemName: "xmark")
                                 .font(.system(size: 8.5, weight: .semibold))
                                 .foregroundStyle(.tertiary)
+                                .padding(3)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TelemetryHoverButtonStyle(cornerRadius: 4, normalBackground: .clear, borderColor: .clear))
                         .help("仅使用 AX 标题录制，关闭屏幕 OCR")
                     }
                 }
@@ -214,11 +220,11 @@ struct MenuBarPopoverView: View {
                 .foregroundStyle(.quaternary)
 
             // 3. Agent HTTP API Indicator
-            HStack(spacing: 4) {
+            HStack(spacing: 3.5) {
                 Circle()
                     .fill(coordinator.apiServerPort != nil ? DayHelmColors.successEmerald : Color.secondary.opacity(0.35))
                     .frame(width: 5.5, height: 5.5)
-                Text("API :\(coordinator.apiServerPort.map(String.init) ?? String(LocalActivityHTTPServer.defaultPrimaryPort))")
+                Text(":\(coordinator.apiServerPort.map(String.init) ?? String(LocalActivityHTTPServer.defaultPrimaryPort))")
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
@@ -238,12 +244,14 @@ struct MenuBarPopoverView: View {
                         Circle()
                             .fill(DayHelmColors.warningAmber)
                             .frame(width: 5.5, height: 5.5)
-                        Text("Jev 待配Key")
+                        Text("Jev 缺Key")
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(DayHelmColors.warningAmber)
                     }
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 1.5)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TelemetryHoverButtonStyle(cornerRadius: 4, normalBackground: DayHelmColors.warningAmber.opacity(0.10), hoverBackground: DayHelmColors.warningAmber.opacity(0.18), borderColor: .clear))
                 .fixedSize(horizontal: true, vertical: false)
                 .help("已开启 Jev 自动识别，点击前往配置 JEV_API_KEY")
             } else if coordinator.recorderSettings.jevAutoTrackingEnabled && coordinator.jevAPIKeyConfigured {
@@ -262,32 +270,22 @@ struct MenuBarPopoverView: View {
                             .font(.system(size: 10, weight: .medium))
                             .foregroundStyle(.secondary)
                     }
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 1.5)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TelemetryHoverButtonStyle(cornerRadius: 4, normalBackground: .clear, borderColor: .clear))
                 .fixedSize(horizontal: true, vertical: false)
                 .help(jevStatusHelpText)
             }
 
-            Spacer(minLength: 4)
-
-            Button {
-                openRecorderWindow(preferSettingsIfOnHistory: true)
-            } label: {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.primary.opacity(0.75))
-                    .frame(width: 20, height: 20)
-                    .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .help("打开设置与历史会话")
+            Spacer(minLength: 0)
         }
         .padding(.horizontal, 9)
         .padding(.vertical, 4.5)
-        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .background(DayHelmColors.cardBackground, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.5)
+                .strokeBorder(DayHelmColors.cardBorder, lineWidth: 0.5)
         )
     }
 
@@ -319,9 +317,13 @@ struct MenuBarPopoverView: View {
                                     .foregroundStyle(DayHelmColors.primaryBlue)
                                     .padding(.horizontal, 5)
                                     .padding(.vertical, 1.5)
-                                    .background(DayHelmColors.primaryBlue.opacity(0.12), in: Capsule())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(TelemetryHoverButtonStyle(
+                                cornerRadius: 99,
+                                normalBackground: DayHelmColors.primaryBlue.opacity(0.12),
+                                hoverBackground: DayHelmColors.primaryBlue.opacity(0.20),
+                                borderColor: .clear
+                            ))
                             .help("解除手动锁定，交回 Jev 自动识别")
                         }
                     }
@@ -337,6 +339,7 @@ struct MenuBarPopoverView: View {
                 Text(formattedTimer(displayedTimerSeconds))
                     .font(.system(size: 20, weight: .semibold, design: .monospaced))
                     .monospacedDigit()
+                    .contentTransition(.numericText())
                     .foregroundStyle(timerColor)
             }
 
@@ -344,6 +347,7 @@ struct MenuBarPopoverView: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 5)], alignment: .leading, spacing: 5) {
                 ForEach(coordinator.taskProgressList) { progress in
                     let isSelected = activeTaskId == progress.budget.taskId
+                    let taskColor = Color(hex: progress.budget.colorHex)
                     Button {
                         let submitted = noteText
                         noteText = ""
@@ -351,30 +355,25 @@ struct MenuBarPopoverView: View {
                     } label: {
                         HStack(spacing: 4) {
                             Circle()
-                                .fill(Color(hex: progress.budget.colorHex))
+                                .fill(taskColor)
                                 .frame(width: 6, height: 6)
-                            Text(shortButtonName(progress.budget.displayName))
+                            Text(shortButtonName(for: progress.budget))
                                 .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium))
                                 .lineLimit(1)
+                                .truncationMode(.tail)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 4.5)
-                        .background(
-                            isSelected
-                                ? Color(hex: progress.budget.colorHex).opacity(0.18)
-                                : Color.primary.opacity(0.05),
-                            in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .strokeBorder(
-                                    isSelected ? Color(hex: progress.budget.colorHex).opacity(0.75) : Color.clear,
-                                    lineWidth: 1
-                                )
-                        )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TelemetryHoverButtonStyle(
+                        cornerRadius: 6,
+                        normalBackground: isSelected ? taskColor.opacity(0.18) : DayHelmColors.subtleSurface,
+                        hoverBackground: isSelected ? taskColor.opacity(0.24) : DayHelmColors.subtleSurfaceHover,
+                        borderColor: isSelected ? taskColor.opacity(0.75) : Color.clear,
+                        hoverBorderColor: isSelected ? taskColor.opacity(0.9) : DayHelmColors.subtleBorder
+                    ))
+                    .help("切换到「\(progress.budget.displayName)」")
                 }
 
                 Button {
@@ -382,20 +381,26 @@ struct MenuBarPopoverView: View {
                     noteText = ""
                     coordinator.pauseFocus(note: submitted.isEmpty ? nil : submitted)
                 } label: {
-                    HStack(spacing: 3) {
-                        Text("⏸ 杂事/休息")
+                    HStack(spacing: 4) {
+                        Image(systemName: "pause.fill")
+                            .font(.system(size: 8.5, weight: .semibold))
+                            .foregroundStyle(!isFocusing ? .primary : .secondary)
+                        Text("杂事/休息")
                             .font(.system(size: 10.5, weight: !isFocusing ? .semibold : .medium))
                             .lineLimit(1)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 4.5)
-                    .background(
-                        !isFocusing ? Color.secondary.opacity(0.20) : Color.primary.opacity(0.05),
-                        in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TelemetryHoverButtonStyle(
+                    cornerRadius: 6,
+                    normalBackground: !isFocusing ? Color.secondary.opacity(0.18) : DayHelmColors.subtleSurface,
+                    hoverBackground: !isFocusing ? Color.secondary.opacity(0.25) : DayHelmColors.subtleSurfaceHover,
+                    borderColor: !isFocusing ? Color.secondary.opacity(0.45) : Color.clear,
+                    hoverBorderColor: Color.secondary.opacity(0.55)
+                ))
+                .help("暂停当前专注并转入杂事/休息")
             }
 
             // Compact Layer-1 Activity Mode breakdown when auto-tracking has recorded mode minutes
@@ -417,7 +422,7 @@ struct MenuBarPopoverView: View {
                         }
                         .padding(.horizontal, 5)
                         .padding(.vertical, 2)
-                        .background(Color.primary.opacity(0.045), in: Capsule())
+                        .background(DayHelmColors.subtleSurface, in: Capsule())
                     }
                     Spacer(minLength: 0)
                 }
@@ -429,29 +434,54 @@ struct MenuBarPopoverView: View {
                     .font(.system(size: 10))
                     .foregroundStyle(.tertiary)
                 TextField(
-                    coordinator.lastTaskNote ?? "刚才停在哪 / 一句话备注",
+                    activeTaskId != nil
+                        ? (coordinator.lastTaskNote ?? "刚才停在哪 / 一句话备注")
+                        : (coordinator.lastTaskNote ?? "选择事项后可记录断点备注"),
                     text: $noteText
                 )
                 .textFieldStyle(.plain)
                 .font(.system(size: 10.5))
+                .disabled(activeTaskId == nil)
                 .onSubmit {
-                    guard !noteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-                    if let currentId = activeTaskId {
-                        coordinator.selectTask(currentId, note: noteText)
-                        noteText = ""
+                    submitCurrentTaskNote()
+                }
+
+                if activeTaskId != nil && !noteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Button {
+                        submitCurrentTaskNote()
+                    } label: {
+                        Text("记录")
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(DayHelmColors.primaryBlue)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1.5)
                     }
+                    .buttonStyle(TelemetryHoverButtonStyle(
+                        cornerRadius: 4,
+                        normalBackground: DayHelmColors.primaryBlue.opacity(0.12),
+                        hoverBackground: DayHelmColors.primaryBlue.opacity(0.20),
+                        borderColor: .clear
+                    ))
+                    .help("保存当前断点备注（也可按 Return 提交）")
                 }
             }
             .padding(.horizontal, 7)
             .padding(.vertical, 4)
-            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+            .background(DayHelmColors.subtleSurface, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
         }
         .padding(10)
-        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(DayHelmColors.cardBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.5)
+                .strokeBorder(DayHelmColors.cardBorder, lineWidth: 0.5)
         )
+    }
+
+    private func submitCurrentTaskNote() {
+        let trimmed = noteText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let currentId = activeTaskId else { return }
+        coordinator.selectTask(currentId, note: trimmed)
+        noteText = ""
     }
 
     // MARK: - 3. Daily Quota Budget Bars
@@ -470,7 +500,7 @@ struct MenuBarPopoverView: View {
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 5.5)
                         .padding(.vertical, 1.5)
-                        .background(Color.primary.opacity(0.05), in: Capsule())
+                        .background(DayHelmColors.subtleSurface, in: Capsule())
                 }
 
                 Spacer()
@@ -485,9 +515,13 @@ struct MenuBarPopoverView: View {
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.vertical, 12)
-                        .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TelemetryHoverButtonStyle(
+                    cornerRadius: 8,
+                    normalBackground: DayHelmColors.cardBackground,
+                    hoverBackground: DayHelmColors.subtleSurfaceHover,
+                    borderColor: DayHelmColors.cardBorder
+                ))
             } else {
                 VStack(spacing: 5) {
                     ForEach(coordinator.taskProgressList) { progress in
@@ -525,20 +559,23 @@ struct MenuBarPopoverView: View {
         HStack(spacing: 6) {
             telemetryCell(
                 title: "今日最长连续块",
-                value: String(format: "%.0fm", coordinator.metrics.longestBlockMinutes)
+                value: String(format: "%.0fm", coordinator.metrics.longestBlockMinutes),
+                helpText: "今日单次未被打断的最长连续专注工作块时长（不含休息分心与空闲）。"
             )
             telemetryCell(
                 title: "近期切换热度",
-                value: String(format: "%.0f/h", coordinator.metrics.recentSwitchesPerHour)
+                value: String(format: "%.0f/h", coordinator.metrics.recentSwitchesPerHour),
+                helpText: "最近 10 分钟滑动窗口折合每小时跨任务切换频率（已过滤同任务多应用协同）。"
             )
             telemetryCell(
                 title: "≥12m 有效块",
-                value: "\(coordinator.metrics.solidBlocksCount) 个"
+                value: "\(coordinator.metrics.solidBlocksCount) 个",
+                helpText: "今日时长达到或超过 12 分钟的深水连续工作区块数量。"
             )
         }
     }
 
-    private func telemetryCell(title: String, value: String) -> some View {
+    private func telemetryCell(title: String, value: String, helpText: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
                 .font(.system(size: 9.5))
@@ -552,7 +589,12 @@ struct MenuBarPopoverView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
-        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .background(DayHelmColors.cardBackground, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .strokeBorder(DayHelmColors.cardBorder, lineWidth: 0.5)
+        )
+        .help(helpText)
     }
 
     // MARK: - 6. Footer
@@ -569,13 +611,18 @@ struct MenuBarPopoverView: View {
                         .font(.system(size: 10, weight: .semibold))
                 }
                 .foregroundStyle(DayHelmColors.primaryBlue)
-                .padding(.horizontal, 6)
+                .padding(.horizontal, 6.5)
                 .padding(.vertical, 4)
-                .background(DayHelmColors.primaryBlue.opacity(0.12), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TelemetryHoverButtonStyle(
+                cornerRadius: 6,
+                normalBackground: DayHelmColors.primaryBlue.opacity(0.11),
+                hoverBackground: DayHelmColors.primaryBlue.opacity(0.20),
+                borderColor: DayHelmColors.primaryBlue.opacity(0.22),
+                hoverBorderColor: DayHelmColors.primaryBlue.opacity(0.45)
+            ))
             .fixedSize(horizontal: true, vertical: false)
-            .help("模拟触发监督提醒测试")
+            .help("模拟触发监督提醒浮窗测试")
 
             Spacer(minLength: 2)
 
@@ -588,16 +635,11 @@ struct MenuBarPopoverView: View {
                     Text("设置")
                         .font(.system(size: 10, weight: .medium))
                 }
-                .foregroundStyle(.primary.opacity(0.85))
-                .padding(.horizontal, 5.5)
+                .foregroundStyle(.primary.opacity(0.88))
+                .padding(.horizontal, 6)
                 .padding(.vertical, 4)
-                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
-                )
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TelemetryHoverButtonStyle(cornerRadius: 6))
             .fixedSize(horizontal: true, vertical: false)
 
             Button {
@@ -609,16 +651,11 @@ struct MenuBarPopoverView: View {
                     Text("统计")
                         .font(.system(size: 10, weight: .medium))
                 }
-                .foregroundStyle(.primary.opacity(0.85))
-                .padding(.horizontal, 5.5)
+                .foregroundStyle(.primary.opacity(0.88))
+                .padding(.horizontal, 6)
                 .padding(.vertical, 4)
-                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
-                )
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TelemetryHoverButtonStyle(cornerRadius: 6))
             .fixedSize(horizontal: true, vertical: false)
             .help("打开每日确定性统计报表")
 
@@ -628,35 +665,26 @@ struct MenuBarPopoverView: View {
                 HStack(spacing: 3) {
                     Image(systemName: "clock.arrow.circlepath")
                         .font(.system(size: 9.5, weight: .medium))
-                    Text("历史会话")
+                    Text("历史")
                         .font(.system(size: 10, weight: .medium))
                 }
-                .foregroundStyle(.primary.opacity(0.85))
-                .padding(.horizontal, 5.5)
+                .foregroundStyle(.primary.opacity(0.88))
+                .padding(.horizontal, 6)
                 .padding(.vertical, 4)
-                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
-                )
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TelemetryHoverButtonStyle(cornerRadius: 6))
             .fixedSize(horizontal: true, vertical: false)
+            .help("打开历史活动会话与 OCR 检索")
 
             Button {
                 coordinator.openConfigDirectory()
             } label: {
                 Image(systemName: "folder")
                     .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.primary.opacity(0.8))
+                    .foregroundStyle(.primary.opacity(0.82))
                     .frame(width: 22, height: 22)
-                    .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
-                    )
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TelemetryHoverButtonStyle(cornerRadius: 6))
             .help("在 Finder 中打开配置与数据目录")
 
             Button {
@@ -665,16 +693,11 @@ struct MenuBarPopoverView: View {
             } label: {
                 Text("退出")
                     .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.primary.opacity(0.78))
-                    .padding(.horizontal, 5.5)
+                    .foregroundStyle(.primary.opacity(0.80))
+                    .padding(.horizontal, 6)
                     .padding(.vertical, 4)
-                    .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
-                    )
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TelemetryHoverButtonStyle(cornerRadius: 6))
             .fixedSize(horizontal: true, vertical: false)
         }
     }
@@ -807,12 +830,18 @@ struct MenuBarPopoverView: View {
         return "当前窗口: \(sample.appName)"
     }
 
-    private func shortButtonName(_ name: String) -> String {
-        switch name {
-        case "电商日常运营": return "电商运营"
-        case "Hermes 投研": return "Hermes"
-        default: return name
+    private func shortButtonName(for budget: TaskBudget) -> String {
+        if let customShort = budget.shortName?.trimmingCharacters(in: .whitespacesAndNewlines), !customShort.isEmpty {
+            return customShort
         }
+        return budget.displayName
+    }
+
+    private func formattedCompactDuration(minutes: Int) -> String {
+        if minutes < 60 { return "\(minutes)m" }
+        let h = minutes / 60
+        let m = minutes % 60
+        return m == 0 ? "\(h)h" : "\(h)h \(m)m"
     }
 
     private func formattedTimer(_ seconds: TimeInterval) -> String {
@@ -901,23 +930,18 @@ private struct BudgetProgressRow: View {
 
                 telemetryBarRow
             }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 7)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TelemetryHoverButtonStyle(
+            cornerRadius: 8,
+            normalBackground: isActive ? taskColor.opacity(0.09) : DayHelmColors.cardBackground,
+            hoverBackground: isActive ? taskColor.opacity(0.14) : DayHelmColors.subtleSurfaceHover,
+            borderColor: isActive ? taskColor.opacity(0.55) : DayHelmColors.cardBorder,
+            hoverBorderColor: isActive ? taskColor.opacity(0.75) : Color.primary.opacity(0.18)
+        ))
         .help("点击切换到「\(progress.budget.displayName)」")
-        .padding(.horizontal, 9)
-        .padding(.vertical, 7)
-        .background(
-            isActive ? taskColor.opacity(0.08) : Color.primary.opacity(0.03),
-            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(
-                    isActive ? taskColor.opacity(0.50) : Color.primary.opacity(0.07),
-                    lineWidth: isActive ? 1.0 : 0.5
-                )
-        )
     }
 
     private var headerLabelContent: some View {
@@ -960,23 +984,15 @@ private struct BudgetProgressRow: View {
 
     private var telemetryBarRow: some View {
         HStack(spacing: 6) {
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 3, style: .continuous)
-                        .fill(barColor.opacity(0.12))
-                    RoundedRectangle(cornerRadius: 3, style: .continuous)
-                        .fill(barColor)
-                        .frame(width: max(ratio > 0 ? 4 : 0, geo.size.width * ratio))
-
-                    if let marker = targetMarkerRatio {
-                        Rectangle()
-                            .fill(Color.primary.opacity(0.32))
-                            .frame(width: 1.5, height: 6)
-                            .offset(x: max(0, min(geo.size.width - 1.5, geo.size.width * marker - 0.75)))
-                    }
-                }
-            }
-            .frame(height: 6)
+            TelemetryProgressBar(
+                ratio: ratio,
+                color: barColor,
+                height: 6,
+                cornerRadius: 3,
+                minWidthWhenPositive: 4,
+                isPositive: ratio > 0,
+                targetMarkerRatio: targetMarkerRatio
+            )
 
             Text(percentageText)
                 .font(.system(size: 9.5, weight: .medium, design: .monospaced))
@@ -1028,7 +1044,7 @@ private struct BudgetProgressRow: View {
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 5)
                     .padding(.vertical, 1.5)
-                    .background(Color.primary.opacity(0.06), in: Capsule())
+                    .background(DayHelmColors.subtleSurface, in: Capsule())
                     .fixedSize(horizontal: true, vertical: false)
             } else {
                 Text("自由计时")
@@ -1036,7 +1052,7 @@ private struct BudgetProgressRow: View {
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 5)
                     .padding(.vertical, 1.5)
-                    .background(Color.primary.opacity(0.06), in: Capsule())
+                    .background(DayHelmColors.subtleSurface, in: Capsule())
                     .fixedSize(horizontal: true, vertical: false)
             }
         }

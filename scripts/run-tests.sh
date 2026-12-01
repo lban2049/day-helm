@@ -61,11 +61,15 @@ else
   record_step "2. Swift Build" "FAIL" "Build failed"
 fi
 
-# 3. DayHelmChecks (41 Unit + Integration + E2E Checks)
+# 3. DayHelmChecks (Deterministic Unit + Integration + E2E Checks)
 echo ""
 echo "[3/4] Running swift run DayHelmChecks..."
-if swift run DayHelmChecks; then
-  record_step "3. DayHelmChecks" "PASS" "41/41 checks passed"
+CHECKS_LOG="$(mktemp -t dayhelm-checks.XXXXXX)"
+trap 'rm -f "$BUILD_LOG" "$CHECKS_LOG"' EXIT
+
+if swift run DayHelmChecks 2>&1 | tee "$CHECKS_LOG"; then
+  CHECKS_SUMMARY="$(grep -Eo 'ALL DAYHELM CHECKS PASSED \([0-9]+/[0-9]+\)' "$CHECKS_LOG" | tail -n 1 || echo "DayHelmChecks passed")"
+  record_step "3. DayHelmChecks" "PASS" "$CHECKS_SUMMARY"
 else
   record_step "3. DayHelmChecks" "FAIL" "DayHelmChecks exited non-zero"
 fi
